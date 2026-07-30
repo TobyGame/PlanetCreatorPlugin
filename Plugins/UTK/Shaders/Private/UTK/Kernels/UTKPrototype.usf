@@ -1,0 +1,58 @@
+﻿#include "/Plugin/UTK/Private/UTK/Library/UTKField.ush"
+#include "/Plugin/UTK/Private/UTK/Library/UTKBlend.ush"
+
+int2 OutputSize;
+
+float Value;
+float Ratio;
+
+Texture2D<float> InputA;
+Texture2D<float> InputB;
+Texture2D<float> InputTexture;
+
+RWTexture2D<float> OutputTexture;
+RWTexture2D<float> OutputBase;
+RWTexture2D<float> OutputLow;
+RWTexture2D<float> OutputHigh;
+
+[numthreads(8, 8, 1)]
+void ConstantCS(uint3 DispatchThreadId: SV_DispatchThreadID)
+{
+	const uint2 Pixel = DispatchThreadId.xy;
+
+	if (!UTK_IsInsideField(Pixel, OutputSize))
+	{
+		return;
+	}
+
+	OutputTexture[Pixel] = saturate(Value);
+}
+
+[numthreads(8, 8, 1)]
+void LerpCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+	const uint2 Pixel = DispatchThreadId.xy;
+
+	if (!UTK_IsInsideField(Pixel, OutputSize))
+		return;
+
+	const float A = InputA.Load(int3(Pixel, 0));
+	const float B = InputB.Load(int3(Pixel, 0));
+
+	OutputTexture[Pixel] = UTK_BlendLerp(A, B, Ratio);
+}
+
+[numthreads(8, 8, 1)]
+void MultiOutputCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+	const uint2 Pixel = DispatchThreadId.xy;
+
+	if (!UTK_IsInsideField(Pixel, OutputSize))
+		return;
+
+	const float InputValue = InputTexture.Load(int3(Pixel, 0));
+
+	OutputBase[Pixel] = InputValue;
+	OutputLow[Pixel] = InputValue * 0.5f;
+	OutputHigh[Pixel] = saturate(InputValue * InputValue);
+}

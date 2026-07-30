@@ -6,6 +6,8 @@
 #include "Core/UTKLogger.h"
 #include "Graph/Compute/UTKComputePlan.h"
 #include "Graph/Compute/UTKComputePlanCompiler.h"
+#include "Graph/Compute/UTKGpuComputeExecutor.h"
+#include "Graph/Compute/UTKGpuFieldSurface.h"
 
 
 bool ResolveInputsForNode(const UUTKNode* Node, TArray<FUTKResolvedInput>& OutInputs)
@@ -259,6 +261,7 @@ TSharedPtr<FUTKTerrain> EvaluateNodeOutput(UUTKNode* Node, FName OutputPinName, 
 			*ErrorMessage);
 
 		Context.CompiledPlan.Reset();
+		Context.GpuComputeResult.Reset();
 		return nullptr;
 	}
 
@@ -275,9 +278,9 @@ TSharedPtr<FUTKTerrain> EvaluateNodeOutput(UUTKNode* Node, FName OutputPinName, 
 
 	TSet<FGuid> EvaluationStack;
 
-	TSharedPtr<FUTKTerrain> Result = EvaluateNodeOutput_Internal(Node, OutputPinName, Context, EvaluationStack);
+	TSharedPtr<FUTKTerrain> ResultTerrain = EvaluateNodeOutput_Internal(Node, OutputPinName, Context, EvaluationStack);
 
-	if (!Result.IsValid())
+	if (!ResultTerrain.IsValid())
 	{
 		UE_LOG(
 			LogUTKEditor,
@@ -286,7 +289,67 @@ TSharedPtr<FUTKTerrain> EvaluateNodeOutput(UUTKNode* Node, FName OutputPinName, 
 			*Node->GetDefinition().TypeId.ToString(),
 			*OutputPinName.ToString(),
 			*Node->GetDiagnostics().Message);
+
+		Context.GpuComputeResult.Reset();
+
+		return nullptr;
 	}
 
-	return Result;
+	TSharedPtr<FUTKGpuComputeResult> GpuResult;
+	FString GpuExecutionError;
+
+	if (!FUtkGpuComputeExecutor::Execute(CompiledPlan.ToSharedRef(), GpuResult, GpuExecutionError))
+	{
+		const FString ErrorMessage = GpuExecutionError.IsEmpty() ? TEXT("Failed to submit the UTK GPU compute plan.") : GpuExecutionError;
+
+		Node->AccessDiagnostics().SetMessage(ErrorMessage, true);
+
+		UE_LOG(LogUTKEditor,
+			Error,
+			TEXT("[UTK] GPU execution failed for %s.%s: %s"),
+			*Node->GetDefinition().TypeId.ToString(),
+			*OutputPinName.ToString(),
+			*ErrorMessage);
+
+		Context.GpuComputeResult.Reset();
+
+		return nullptr;
+	}
+
+	Context.GpuComputeResult = GpuResult;
+
+	if (CompiledPlan->GetRequestedOutputs().Num() != 1)
+	{
+		Node->AccessDiagnostics().SetMessage(TEXT("Phase 4.8A.2 currently expects one requested preview output."), true);
+
+		return nullptr;
+	}
+
+	const FUTKComputePlanRequestOutput& RequestOutput = CompiledPlan->GetRequestedOutputs()[0];
+
+	TSharedPtr<FUTKGpuFieldSurface> RequestedSurface = GpuResult->FindPersistentField(RequestOutput.Field);
+
+	if (!RequestedSurface.IsValid() || !RequestedSurface->IsValid())
+	{
+		Node->AccessDiagnostics().SetMessage(TEXT("The requested compute-plan output has no persistent GPU surface."), true);
+
+		return nullptr;
+	}
+
+	const FUTKNodePinDefinition* OutputPinDefinition = Node->FindPinDefinition(OutputPinName, EGPD_Output);
+
+	if (!OutputPinDefinition || OutputPinDefinition->DefaultLayerName.IsNone())
+	{
+		Node->AccessDiagnostics().SetMessage(TEXT("The selected output has no valid field-routing metadata."), true);
+
+		return nullptr;
+	}
+
+	FUTKLayer& OutputLayer = ResultTerrain->GetOrCreateLayer(OutputPinDefinition->DefaultLayerName);
+
+	OutputLayer.GpuSurface = RequestedSurface;
+
+	Node->AccessDiagnostics().SetMessage(TEXT("OK"), false);
+
+	return ResultTerrain;
 }

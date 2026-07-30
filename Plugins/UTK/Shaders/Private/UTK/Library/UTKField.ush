@@ -1,0 +1,9 @@
+﻿#ifndef UTK_FIELD_USH
+#define UTK_FIELD_USH
+
+bool UTK_IsInsideField(uint2 Pixel, int2 FieldSize)
+{
+	return Pixel.x < (uint)FieldSize.x && Pixel.y < (uint)FieldSize.y;
+}
+
+#endif

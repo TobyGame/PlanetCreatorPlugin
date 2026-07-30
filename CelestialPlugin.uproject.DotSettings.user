@@ -16,4 +16,53 @@
 	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=9303C5C9_002D86C7_002D3F2F_002D199B_002DA87C045B4561_002Fd_003Aboost_002D1_005F82_005F0_002Fd_003Ainclude_002Fd_003Aboost_002Fd_003Alog_002Fd_003Akeywords_002Ff_003Aname_002Ehpp/@EntryIndexedValue">ForceIncluded</s:String>
 	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=9303C5C9_002D86C7_002D3F2F_002D199B_002DA87C045B4561_002Fd_003Aboost_002D1_005F82_005F0_002Fd_003Ainclude_002Fd_003Aboost_002Fd_003Alog_002Fd_003Autility_002Fd_003Aipc_002Ff_003Aobject_005Fname_002Ehpp/@EntryIndexedValue">ForceIncluded</s:String>
 	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=9303C5C9_002D86C7_002D3F2F_002D199B_002DA87C045B4561_002Fd_003Aboost_002D1_005F82_005F0_002Fd_003Ainclude_002Fd_003Aboost_002Fd_003Aparameter_002Fd_003Aaux_005F_002Fd_003Apreprocessor_002Fd_003Aimpl_002Ff_003Afunction_005Fname_002Ehpp/@EntryIndexedValue">ForceIncluded</s:String>
-	<s:String x:Key="/Default/CodeInspection/Highlighting/AnalysisEnabled/@EntryValue">SOLUTION</s:String></wpf:ResourceDictionary>
+	<s:String x:Key="/Default/CodeInspection/Highlighting/AnalysisEnabled/@EntryValue">SOLUTION</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FEngine/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FNFORDenoise/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Experimental\NFORDenoise\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FNNEDenoiserShaders/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\NNE\NNEDenoiser\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FCameraCalibrationCore/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\VirtualProduction\CameraCalibrationCore\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FCompositeCore/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Experimental\Compositing\CompositeCore\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FComputeFramework/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Runtime\ComputeFramework\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FExperimental_002FChaosNiagara/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Experimental\ChaosNiagara\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FExrReaderShaders/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Media\ImgMedia\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FFX_002FNiagara/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\FX\Niagara\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FGLTFExporter/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Enterprise\GLTFExporter\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FInterchangeAssets/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Interchange\Assets\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FOptimus/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Animation\DeformerGraph\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FRuntime_002FHairStrands/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Runtime\HairStrands\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FUTK/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="Plugins\UTK\Shaders" IsGenerated="False" /&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="Plugins\UTK\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FPlugin_002FWmfMedia/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="..\..\..\Program Files\Epic Games\UE_5.6\Engine\Plugins\Media\WmfMedia\Shaders" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FShaderAutogen/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
+  &lt;CppShadersMappingEntryValue Path="Intermediate\ShaderAutogen" IsGenerated="True" /&gt;&#xD;
+&lt;/CppShaderMappingEntry&gt;</s:String></wpf:ResourceDictionary>

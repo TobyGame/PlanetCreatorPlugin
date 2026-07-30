@@ -5,6 +5,7 @@
 
 class UUTKNode;
 class FUTKComputePlan;
+class FUTKGpuComputeResult;
 
 /**
  * Execution context shared by graph compilation and evaluation.
@@ -19,6 +20,7 @@ struct UTK_API FUTKNodeExecutionContext
 	uint64 PreviewRevision = 0;
 
 	TSharedPtr<FUTKComputePlan> CompiledPlan;
+	TSharedPtr<FUTKGpuComputeResult> GpuComputeResult;
 
 	FUTKNodeExecutionContext() = default;
 

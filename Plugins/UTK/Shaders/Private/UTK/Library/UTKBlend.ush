@@ -1,0 +1,9 @@
+﻿#ifndef UTK_BLEND_USH
+#define UTK_BLEND_USH
+
+float UTK_BlendLerp(float A, float B, float Ratio)
+{
+	return lerp(A, B, Ratio);
+}
+
+#endif

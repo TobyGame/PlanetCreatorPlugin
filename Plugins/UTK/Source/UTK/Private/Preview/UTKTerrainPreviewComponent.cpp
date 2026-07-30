@@ -15,6 +15,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInterface.h"
+#include "Graph/Compute/UTKGpuFieldSurface.h"
 
 
 namespace
@@ -488,31 +489,61 @@ bool UUTKTerrainPreviewComponent::UpdateFlatDynamicMeshBackend(const FUTKPreview
 bool UUTKTerrainPreviewComponent::UpdateNaniteHeightTextureBackend(const FUTKTerrain& Terrain, FName LayerName, const FUTKPreviewTerrainMapping& Mapping)
 {
 	const FUTKLayer* Layer = Terrain.FindLayer(LayerName);
-	if (!Layer || !Layer->Data->IsValid())
+
+	if (!Layer)
 		return false;
 
 	if (!UpdateNanitePreviewMesh(Mapping))
 		return false;
 
-	if (Mapping.bUseGpuHeightTest)
+	bool bHasValidHeightTexture = false;
+
+	/*
+	 * Normal Phase 4.8 path: the graph compiler/executor owns generation and
+	 * the preview only consumes the selected persistent surface.
+	 */
+	if (Layer->GpuSurface.IsValid() && Layer->GpuSurface->IsValid())
 	{
-		if (!UpdateGpuHeightTextureTest(Mapping))
-			return false;
+		UTexture* CompiledTexture = Layer->GpuSurface->GetTexture();
+
+		if (CompiledTexture)
+		{
+			if (ActiveHeightTexture != CompiledTexture)
+			{
+				ActiveHeightTexture = CompiledTexture;
+				LastAppliedHeightTexture = nullptr;
+			}
+
+			bHasValidHeightTexture = true;
+		}
 	}
-	else
+
+	/*
+ 	* Temporary fallback. This block will be removed after the graph-driven GPU
+ 	* runtime has passed validation.
+ 	*/
+	if (!bHasValidHeightTexture && Mapping.bUseGpuHeightTest)
 	{
-		if (!UpdateHeightTextureFromLayer(*Layer, Mapping))
-			return false;
+		bHasValidHeightTexture = UpdateGpuHeightTextureTest(Mapping);
 	}
+
+	/*
+ 	* Temporary CPU reference fallback for debugging and migration.
+ 	*/
+	if (!bHasValidHeightTexture)
+	{
+		bHasValidHeightTexture = UpdateHeightTextureFromLayer(*Layer, Mapping);
+	}
+
+	if (!bHasValidHeightTexture)
+		return false;
 
 	if (!ApplyNaniteDisplacementMaterial(Mapping))
 		return false;
 
-	if (!NaniteStaticMeshComponent)
-		return false;
-
 	NaniteStaticMeshComponent->SetVisibility(true, true);
 	ActiveRenderComponent = NaniteStaticMeshComponent;
+
 	return true;
 }
 

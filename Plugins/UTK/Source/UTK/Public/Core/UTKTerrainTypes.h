@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+class FUTKGpuFieldSurface;
+
 /**
  * Simple 2D domain descriptor used by all terrain buffers and packages.
  * Later we can extend this with world-space extents if needed.
@@ -107,6 +109,16 @@ struct UTK_API FUTKLayer
 
 	/** Shared buffer backing this layer. */
 	TSharedRef<FUTKBuffer2D> Data;
+
+	/**
+	 * Authoritative GPU field produced by the compiled graph.
+	 * 
+	 * Data remains temporarily available as a CPU reference representation for
+	 * DynamicMesh validation. The Nanite path consumes GpuSurface.
+	 */
+	TSharedPtr<FUTKGpuFieldSurface> GpuSurface;
+
+	bool HasGpuSurface() const { return GpuSurface.IsValid(); }
 
 	FUTKLayer(const FName& InName, const TSharedRef<FUTKBuffer2D>& InData)
 		: Name(InName), Data(InData)
