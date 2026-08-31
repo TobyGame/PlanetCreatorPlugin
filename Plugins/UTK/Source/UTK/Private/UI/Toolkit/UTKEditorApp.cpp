@@ -431,7 +431,7 @@ void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain,
 {
 	if (!Terrain.IsValid() || !Terrain->IsValid())
 	{
-		PreviewTexture = nullptr;
+		PreviewTexture.Reset();
 		return;
 	}
 
@@ -443,7 +443,7 @@ void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain,
 
 		if (!Layer)
 		{
-			PreviewTexture = nullptr;
+			PreviewTexture.Reset();
 			return;
 		}
 	}
@@ -455,7 +455,7 @@ void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain,
 
 	if (Width <= 0 || Height <= 0)
 	{
-		PreviewTexture = nullptr;
+		PreviewTexture.Reset();
 		return;
 	}
 
@@ -482,13 +482,17 @@ void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain,
 	const float RangeInv = 1.0f / (MaxValue - MinValue);
 
 	const bool bNeedsNewTexture =
-		!PreviewTexture ||
+		!PreviewTexture.IsValid() ||
 		PreviewTexture->GetSizeX() != Width ||
 		PreviewTexture->GetSizeY() != Height;
 
 	if (bNeedsNewTexture)
 	{
-		PreviewTexture = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8);
+		PreviewTexture.Reset(UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8));
+
+		if (!PreviewTexture.IsValid())
+			return;
+
 		PreviewTexture->MipGenSettings = TMGS_NoMipmaps;
 		PreviewTexture->SRGB = false;
 	}
@@ -519,7 +523,7 @@ void FUTKEditorApp::EvaluateCurrentSelectionForPreview()
 	const FUTKPreviewTerrainMapping Mapping = MakePreviewTerrainMapping();
 
 	auto BroadcastFlatPreview = [this, &Mapping](){
-		PreviewTexture = nullptr;
+		PreviewTexture.Reset();
 		PreviewTerrainCleared.Broadcast(Mapping);
 	};
 
@@ -573,7 +577,7 @@ void FUTKEditorApp::OnWorkingGraphChanged(const FEdGraphEditAction& Action)
 
 	const uint32 NewHash = ComputeWorkingGraphConnectionHash();
 
-	const bool bTopologyChanged = bHasCachedGraphConnectionHash || NewHash != CachedGraphConnectionHash;
+	const bool bTopologyChanged = !bHasCachedGraphConnectionHash || NewHash != CachedGraphConnectionHash;
 
 	if (!bTopologyChanged)
 	{
@@ -811,7 +815,7 @@ void FUTKEditorApp::OnClose()
 
 	// Release widget/UObject references that might prevent proper destruction.
 	GraphUI.Reset();
-	PreviewTexture = nullptr;
+	PreviewTexture.Reset();
 
 	FWorkflowCentricApplication::OnClose();
 }

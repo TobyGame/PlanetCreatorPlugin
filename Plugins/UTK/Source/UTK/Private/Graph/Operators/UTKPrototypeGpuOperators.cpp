@@ -160,6 +160,12 @@ namespace
 
 		ClearUnusedGraphResources(ComputeShader, Parameters);
 
+		if (!Parameters->OutputTexture)
+		{
+			OutError = TEXT("Constant shader is missing its required OutputTexture binding.");
+			return false;
+		}
+
 		FComputeShaderUtils::AddPass(Context.GraphBuilder,
 			RDG_EVENT_NAME("UTK Prototype Constant"),
 			ComputeShader,
@@ -206,6 +212,12 @@ namespace
 
 		ClearUnusedGraphResources(ComputeShader, Parameters);
 
+		if (!Parameters->InputA || !Parameters->InputB || !Parameters->OutputTexture)
+		{
+			OutError = TEXT("Lerp shader is missing one or more required texture bindings.");
+			return false;
+		}
+
 		FComputeShaderUtils::AddPass(Context.GraphBuilder,
 			RDG_EVENT_NAME("UTK Prototype Lerp"),
 			ComputeShader,
@@ -237,6 +249,12 @@ namespace
 		TShaderMapRef<FUTKPrototypeMultiOutputCS> ComputeShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
 
 		ClearUnusedGraphResources(ComputeShader, Parameters);
+
+		if (!Parameters->InputTexture || !Parameters->OutputBase || !Parameters->OutputLow || !Parameters->OutputHigh)
+		{
+			OutError = TEXT("Multi Output shader is missing one or more required texture bindings.");
+			return false;
+		}
 
 		FComputeShaderUtils::AddPass(Context.GraphBuilder,
 			RDG_EVENT_NAME("UTK Prototype Multi Output"),

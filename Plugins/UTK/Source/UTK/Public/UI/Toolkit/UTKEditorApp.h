@@ -1,11 +1,12 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
 #include "WorkflowOrientedApp/WorkflowCentricApplication.h"
 #include "Core/UTKTerrainTypes.h"
 #include "Preview/UTKPreviewTerrainTypes.h"
 
-class UTexture2D;
 class UUTKAsset;
 class UUTKGraph;
 class FUTKEditorMode;
@@ -50,7 +51,7 @@ public:
 
 	TSharedPtr<FUTKTerrain> EvaluatePreview(int32 ResolutionX, int32 ResolutionY, int32 Seed, FName& OutPreviewLayerName);
 	void UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain, FName LayerName);
-	UTexture2D* GetPreviewTexture() const { return PreviewTexture; }
+	UTexture2D* GetPreviewTexture() const { return PreviewTexture.Get(); }
 	void EvaluateCurrentSelectionForPreview();
 	FName GetPreviewOutputPinOverrideForNode(const UUTKNode* Node) const;
 	void SetPreviewOutputPinOverrideForNode(const UUTKNode* Node, FName OutputPinName);
@@ -120,8 +121,8 @@ protected:
 	uint64 PreviewRevision = 0;
 	TWeakObjectPtr<UUTKNode> FocusedNode;
 
-	// Not a UPROPERTY — this class is not a UObject.
-	TObjectPtr<UTexture2D> PreviewTexture = nullptr;
+	// FUTKEditorApp is not a UObject, so keep the transient texture rooted explicitly.
+	TStrongObjectPtr<UTexture2D> PreviewTexture;
 
 	// When true, change/transaction/property notifications are ignored. Used during initialization
 	// to avoid marking the working asset dirty because of editor-side transient setup operations.

@@ -142,7 +142,12 @@ TSharedRef<SWidget> FUTKViewportTab::CreateTabBody(const FWorkflowTabSpawnInfo& 
 							: FText::FromString(TEXT("<None>"));
 						return SNew(STextBlock).Text(Text);
 					})
-					.OnSelectionChanged_Lambda([this, WeakEditor = TWeakPtr<FUTKEditorApp>(PinnedEditor)](TSharedPtr<FName> NewItem, ESelectInfo::Type){
+					.OnSelectionChanged_Lambda([this, WeakEditor = TWeakPtr<FUTKEditorApp>(PinnedEditor)](TSharedPtr<FName> NewItem, ESelectInfo::Type SelectInfo){
+						// Refreshing the combo after a node selection is programmatic. The
+						// selection owner evaluates once after broadcasting that change.
+						if (SelectInfo == ESelectInfo::Direct)
+							return;
+
 						TSharedPtr<FUTKEditorApp> Ed = WeakEditor.Pin();
 						if (!Ed.IsValid())
 							return;
