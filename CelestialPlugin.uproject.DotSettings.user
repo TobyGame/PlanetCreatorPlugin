@@ -65,4 +65,7 @@
 &lt;/CppShaderMappingEntry&gt;</s:String>
 	<s:String x:Key="/Default/CppShaders/ShaderFoldersMapping/=_002FShaderAutogen/@EntryIndexedValue">&lt;CppShaderMappingEntry&gt;&#xD;
   &lt;CppShadersMappingEntryValue Path="Intermediate\ShaderAutogen" IsGenerated="True" /&gt;&#xD;
-&lt;/CppShaderMappingEntry&gt;</s:String></wpf:ResourceDictionary>
+&lt;/CppShaderMappingEntry&gt;</s:String>
+	<s:String x:Key="/Default/Environment/AssemblyExplorer/XmlDocument/@EntryValue">&lt;AssemblyExplorer&gt;&#xD;
+  &lt;Assembly Path="C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" /&gt;&#xD;
+&lt;/AssemblyExplorer&gt;</s:String></wpf:ResourceDictionary>
