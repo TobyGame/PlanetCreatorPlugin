@@ -104,7 +104,7 @@ void SUTK3DViewport::RefreshFlatPreviewFromEditorSettings()
 	ViewportClient->SetFlatPreviewTerrain(PinnedEditor->GetPreviewTerrainMapping());
 }
 
-TSharedPtr<SWidget> SUTK3DViewport::MakeViewportToolbar()
+TSharedPtr<SWidget> SUTK3DViewport::BuildViewportToolbar()
 {
 	if (!ToolbarInfoProvider.IsValid())
 		ToolbarInfoProvider = MakeShared<FUTKViewportToolbarInfoProvider>(SharedThis(this));

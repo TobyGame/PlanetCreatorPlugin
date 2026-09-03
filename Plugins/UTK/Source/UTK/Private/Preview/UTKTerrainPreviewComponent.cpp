@@ -42,7 +42,7 @@ namespace
 			return false;
 		}
 
-		if (!PreviewMesh->NaniteSettings.bEnabled)
+		if (!PreviewMesh->GetNaniteSettings().bEnabled)
 		{
 			UE_LOG(LogUTKEditor,
 				Warning,

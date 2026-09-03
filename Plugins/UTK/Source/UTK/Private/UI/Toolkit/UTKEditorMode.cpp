@@ -60,7 +60,7 @@ void FUTKEditorMode::RegisterTabFactories(TSharedPtr<FTabManager> InTabManager)
 		return;
 
 	Ed->PushTabFactories(TabsSet);
-	FApplicationMode::RegisterTabFactories(InTabManager);
+	RegisterTabFactoriesWithAppAndManager(Ed.Get(), InTabManager.ToSharedRef());
 }
 
 void FUTKEditorMode::PreDeactivateMode()

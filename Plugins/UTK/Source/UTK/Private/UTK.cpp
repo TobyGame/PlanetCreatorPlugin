@@ -25,14 +25,14 @@ void FUTKModule::StartupModule()
 {
 	RegisterShaderDirectory();
 
-	PostEngineInitHandle = FCoreDelegates::OnPostEngineInit.AddRaw(this, &FUTKModule::RegisterEditorIntegrations);
+	PostEngineInitHandle = FCoreDelegates::GetOnPostEngineInit().AddRaw(this, &FUTKModule::RegisterEditorIntegrations);
 }
 
 void FUTKModule::ShutdownModule()
 {
 	if (PostEngineInitHandle.IsValid())
 	{
-		FCoreDelegates::OnPostEngineInit.Remove(PostEngineInitHandle);
+		FCoreDelegates::GetOnPostEngineInit().Remove(PostEngineInitHandle);
 		PostEngineInitHandle.Reset();
 	}
 

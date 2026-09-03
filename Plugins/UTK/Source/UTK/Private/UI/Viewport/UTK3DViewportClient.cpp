@@ -25,7 +25,12 @@ FUTK3DViewportClient::FUTK3DViewportClient(TWeakPtr<FUTKEditorApp> InEditorApp, 
 
 	FEditorViewportClient::SetViewMode(VMI_Lit);
 	SetRealtime(false);
-	SetCameraSpeedSetting(2);
+
+	FEditorViewportCameraSpeedSettings NewCameraSpeedSettings = GetCameraSpeedSettings();
+
+	NewCameraSpeedSettings.SetRelativeSpeed(0.20f);
+
+	SetCameraSpeedSettings(NewCameraSpeedSettings);
 
 	SetupPreviewScene();
 	ApplyDefaultView();
