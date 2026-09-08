@@ -2,8 +2,6 @@
 #include "/Plugin/UTK/Private/UTK/Library/UTKBlend.ush"
 
 int2 OutputSize;
-
-float Value;
 float Ratio;
 
 Texture2D<float> InputA;
@@ -14,19 +12,6 @@ RWTexture2D<float> OutputTexture;
 RWTexture2D<float> OutputBase;
 RWTexture2D<float> OutputLow;
 RWTexture2D<float> OutputHigh;
-
-[numthreads(8, 8, 1)]
-void ConstantCS(uint3 DispatchThreadId: SV_DispatchThreadID)
-{
-	const uint2 Pixel = DispatchThreadId.xy;
-
-	if (!UTK_IsInsideField(Pixel, OutputSize))
-	{
-		return;
-	}
-
-	OutputTexture[Pixel] = saturate(Value);
-}
 
 [numthreads(8, 8, 1)]
 void LerpCS(uint3 DispatchThreadId : SV_DispatchThreadID)

@@ -1,0 +1,17 @@
+﻿#include "/Plugin/UTK/Private/UTK/Library/UTKField.ush"
+
+int2 OutputSize;
+float Value;
+
+RWTexture2D<float> OutputTexture;
+
+[numthreads(8, 8, 1)]
+void ConstantCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+	const uint2 Pixel = DispatchThreadId.xy;
+
+	if (!UTK_IsInsideField(Pixel, OutputSize))
+		return;
+
+	OutputTexture[Pixel] = saturate(Value);
+}

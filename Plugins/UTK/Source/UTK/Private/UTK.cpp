@@ -16,8 +16,8 @@
 #include "ShaderCore.h"
 #include "Graph/Operators/UTKOperatorRegistry.h"
 #include "Graph/Operators/UTKPrototypeOperators.h"
-#include "Graph/Compute/UTKGpuOperatorRegistry.h"
-#include "Graph/Operators/UTKPrototypeGpuOperators.h"
+#include "Graph/Compute/UTKGpuKernelRegistry.h"
+#include "Graph/Operators/UTKPrototypeGpuKernels.h"
 
 #define LOCTEXT_NAMESPACE "FUTKModule"
 
@@ -40,7 +40,7 @@ void FUTKModule::ShutdownModule()
 
 	FUTKNodeFactory::Get().Clear();
 	FUTKOperatorRegistry::Get().Clear();
-	FUTKGpuOperatorRegistry::Get().Clear();
+	FUTKGpuKernelRegistry::Get().Clear();
 }
 
 void FUTKModule::RegisterShaderDirectory()
@@ -74,7 +74,7 @@ void FUTKModule::RegisterEditorIntegrations()
 	FGenericCommands::Register();
 
 	RegisterPrototypeOperators();
-	RegisterPrototypeGpuOperators();
+	RegisterPrototypeGpuKernels();
 	RegisterMathNodes();
 
 	bEditorIntegrationsRegistered = true;

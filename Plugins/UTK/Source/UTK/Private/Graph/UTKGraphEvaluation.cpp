@@ -298,7 +298,7 @@ TSharedPtr<FUTKTerrain> EvaluateNodeOutput(UUTKNode* Node, FName OutputPinName, 
 	TSharedPtr<FUTKGpuComputeResult> GpuResult;
 	FString GpuExecutionError;
 
-	if (!FUtkGpuComputeExecutor::Execute(CompiledPlan.ToSharedRef(), GpuResult, GpuExecutionError))
+	if (!FUTKGpuComputeExecutor::Execute(CompiledPlan.ToSharedRef(), GpuResult, GpuExecutionError))
 	{
 		const FString ErrorMessage = GpuExecutionError.IsEmpty() ? TEXT("Failed to submit the UTK GPU compute plan.") : GpuExecutionError;
 

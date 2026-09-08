@@ -54,7 +54,7 @@ namespace
 		}
 	}
 
-	bool ReadPropertyValue(const UUTKNodeSettings* Settings, const FProperty* Property, const FUtkOperatorParametersDefinition& Definition, FUTKPackedParameter& OutParameter, FString& OutError)
+	bool ReadPropertyValue(const UUTKNodeSettings* Settings, const FProperty* Property, const FUTKOperatorParametersDefinition& Definition, FUTKPackedParameter& OutParameter, FString& OutError)
 	{
 		if (!Settings || !Property)
 		{
@@ -138,7 +138,7 @@ namespace
 	}
 }
 
-bool FUTKOperatorParameterPacker::ValidateDefinitions(TSubclassOf<UUTKNodeSettings> SettingsClass, const TArray<FUtkOperatorParametersDefinition>& Definitions, FString& OutError)
+bool FUTKOperatorParameterPacker::ValidateDefinitions(TSubclassOf<UUTKNodeSettings> SettingsClass, const TArray<FUTKOperatorParametersDefinition>& Definitions, FString& OutError)
 {
 	if (Definitions.IsEmpty())
 		return true;
@@ -153,7 +153,7 @@ bool FUTKOperatorParameterPacker::ValidateDefinitions(TSubclassOf<UUTKNodeSettin
 
 	TSet<FName> SeenParameterNames;
 
-	for (const FUtkOperatorParametersDefinition& Definition : Definitions)
+	for (const FUTKOperatorParametersDefinition& Definition : Definitions)
 	{
 		if (!Definition.IsValid())
 		{
@@ -187,7 +187,7 @@ bool FUTKOperatorParameterPacker::ValidateDefinitions(TSubclassOf<UUTKNodeSettin
 	return true;
 }
 
-bool FUTKOperatorParameterPacker::Pack(const UUTKNodeSettings* Settings, const TArray<FUtkOperatorParametersDefinition>& Definitions, FUTKParameterBlock& OutBlock, FString& OutError)
+bool FUTKOperatorParameterPacker::Pack(const UUTKNodeSettings* Settings, const TArray<FUTKOperatorParametersDefinition>& Definitions, FUTKParameterBlock& OutBlock, FString& OutError)
 {
 	OutBlock.Reset();
 
@@ -205,7 +205,7 @@ bool FUTKOperatorParameterPacker::Pack(const UUTKNodeSettings* Settings, const T
 
 	OutBlock.Values.Reserve(Definitions.Num());
 
-	for (const FUtkOperatorParametersDefinition& Definition : Definitions)
+	for (const FUTKOperatorParametersDefinition& Definition : Definitions)
 	{
 		const FProperty* Property = FindFProperty<FProperty>(Settings->GetClass(), Definition.SettingsPropertyName);
 

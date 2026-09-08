@@ -1,6 +1,7 @@
 ﻿#include "Graph/Operators/UTKPrototypeOperators.h"
 
 #include "Core/UTKTerrainTypes.h"
+#include "Graph/Compute/UTKGpuKernelIds.h"
 #include "Graph/Nodes/UTK_MathNodes.h"
 #include "Graph/Nodes/UTKNode.h"
 #include "Graph/Operators/UTKOperatorRegistry.h"
@@ -198,7 +199,8 @@ void RegisterPrototypeOperators()
 
 	Registry.RegisterOperator(
 		FUTKOperatorSpecBuilder(TEXT("UTK.Internal.Prototype.Constant"))
-		.Family(EUTKKernelFamily::ProceduralGenerator)
+		.Family(EUTKExecutionFamily::ProceduralGenerator)
+		.GpuKernelId(UTKGpuKernelIds::GeneratorConstant())
 		.Output(EUTKFieldType::Scalar)
 		.Parameter(
 			TEXT("Value"),
@@ -210,7 +212,8 @@ void RegisterPrototypeOperators()
 
 	Registry.RegisterOperator(
 		FUTKOperatorSpecBuilder(TEXT("UTK.Internal.Prototype.Lerp"))
-		.Family(EUTKKernelFamily::Pointwise)
+		.Family(EUTKExecutionFamily::Pointwise)
+		.GpuKernelId(UTKGpuKernelIds::PointwiseLerp())
 		.Input(EUTKFieldType::Scalar)
 		.Input(EUTKFieldType::Scalar)
 		.Output(EUTKFieldType::Scalar)
@@ -229,7 +232,8 @@ void RegisterPrototypeOperators()
 
 	Registry.RegisterOperator(
 		FUTKOperatorSpecBuilder(TEXT("UTK.Internal.Prototype.MultiOutput"))
-		.Family(EUTKKernelFamily::Pointwise)
+		.Family(EUTKExecutionFamily::Pointwise)
+		.GpuKernelId(UTKGpuKernelIds::PointwiseMultiOutput())
 		.Input(EUTKFieldType::Scalar)
 		.Output(EUTKFieldType::Scalar)
 		.Output(EUTKFieldType::Scalar)

@@ -93,6 +93,12 @@ namespace
 				return false;
 			}
 
+			if (Operator->GpuKernelId.IsNone())
+			{
+				OutError = FString::Printf(TEXT("Operator '%s' does not define a GPU kernel."), *Operator->OperatorId.ToString());
+				return false;
+			}
+
 			ActiveNodes.Add(Node->NodeGuid);
 
 			ON_SCOPE_EXIT{
@@ -192,7 +198,8 @@ namespace
 			Operation.SourceNodeGuid = Node->NodeGuid;
 			Operation.SourceNodeType = NodeDefinition.TypeId;
 			Operation.OperatorId = Operator->OperatorId;
-			Operation.KernelFamily = Operator->KernelFamily;
+			Operation.GpuKernelId = Operator->GpuKernelId;
+			Operation.KernelFamily = Operator->ExecutionFamily;
 			Operation.Inputs = MoveTemp(InputFields);
 			Operation.Outputs = OutputFields;
 			Operation.Parameters = MoveTemp(ParameterBlock);

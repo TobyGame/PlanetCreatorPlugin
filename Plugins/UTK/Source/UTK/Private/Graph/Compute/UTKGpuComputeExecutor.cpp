@@ -3,7 +3,7 @@
 #include "Core/UTKLogger.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Graph/Compute/UTKGpuFieldFormat.h"
-#include "Graph/Compute/UTKGpuOperatorRegistry.h"
+#include "Graph/Compute/UTKGpuKernelRegistry.h"
 #include "RenderGraphBuilder.h"
 #include "RHICommandList.h"
 
@@ -13,7 +13,7 @@ namespace
 	{
 		int32 OperationIndex = INDEX_NONE;
 
-		FUTKGpuOperatorEmitFunction EmitFunction = nullptr;
+		FUTKGpuKernelEmitFunction EmitFunction = nullptr;
 	};
 
 	FRDGTextureDesc CreateTransientTextureDescription(const FUTKFieldDescriptor& FieldDescriptor, EPixelFormat PixelFormat)
@@ -80,7 +80,7 @@ namespace
 	}
 }
 
-bool FUtkGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TSharedPtr<FUTKGpuComputeResult>& OutResult, FString& OutError)
+bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TSharedPtr<FUTKGpuComputeResult>& OutResult, FString& OutError)
 {
 	check(IsInGameThread());
 
@@ -106,11 +106,11 @@ bool FUtkGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 	{
 		const FUTKComputePlanOperation& Operation = Operations[OperationIndex];
 
-		FUTKGpuOperatorEmitFunction EmitFunction = FUTKGpuOperatorRegistry::Get().FindEmitter(Operation.OperatorId);
+		FUTKGpuKernelEmitFunction EmitFunction = FUTKGpuKernelRegistry::Get().FindKernel(Operation.GpuKernelId);
 
 		if (!EmitFunction)
 		{
-			OutError = FString::Printf(TEXT("No GPU emitter is registered for operator '%s'."), *Operation.OperatorId.ToString());
+			OutError = FString::Printf(TEXT("No GPU kernel '%s' is registered for operator '%s'."), *Operation.GpuKernelId.ToString(), *Operation.OperatorId.ToString());
 			return false;
 		}
 
@@ -361,7 +361,7 @@ bool FUtkGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 					break;
 				}
 
-				const FUTKGpuOperatorEmitContext EmitContext
+				const FUTKGpuKernelEmitContext EmitContext
 				{
 					GraphBuilder,
 					Operation,
@@ -375,9 +375,11 @@ bool FUtkGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 					LogUTKEditor,
 					Verbose,
 					TEXT(
-						"[UTK] Emitting GPU operation %d: %s"),
+						"[UTK] Emitting GPU operation %d: "
+						"Operator=%s Kernel=%s"),
 					Prepared.OperationIndex,
-					*Operation.OperatorId.ToString());
+					*Operation.OperatorId.ToString(),
+					*Operation.GpuKernelId.ToString());
 
 				if (!Prepared.EmitFunction(
 					EmitContext,

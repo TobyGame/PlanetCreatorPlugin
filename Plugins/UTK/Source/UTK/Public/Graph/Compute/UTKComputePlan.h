@@ -18,7 +18,9 @@ struct UTK_API FUTKComputePlanOperation
 
 	FName OperatorId = NAME_None;
 
-	EUTKKernelFamily KernelFamily = EUTKKernelFamily::Custom;
+	FName GpuKernelId = NAME_None;
+
+	EUTKExecutionFamily KernelFamily = EUTKExecutionFamily::Custom;
 
 	TArray<FUTKLogicalFieldHandle> Inputs;
 	TArray<FUTKLogicalFieldHandle> Outputs;
@@ -29,7 +31,7 @@ struct UTK_API FUTKComputePlanOperation
 
 	bool IsValid() const
 	{
-		if (!SourceNodeGuid.IsValid() || OperatorId.IsNone() || Outputs.IsEmpty())
+		if (!SourceNodeGuid.IsValid() || OperatorId.IsNone() || GpuKernelId.IsNone() || Outputs.IsEmpty())
 			return false;
 
 		for (const FUTKLogicalFieldHandle Output : Outputs)

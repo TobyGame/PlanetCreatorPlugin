@@ -1,10 +1,12 @@
-﻿#include "Graph/Operators/UTKPrototypeGpuOperators.h"
+﻿#include "Graph/Operators/UTKPrototypeGpuKernels.h"
 
 #include "GlobalShader.h"
-#include "Graph/Compute/UTKGpuOperatorRegistry.h"
+#include "Graph/Compute/UTKGpuKernelIds.h"
+#include "Graph/Compute/UTKGpuKernelRegistry.h"
 #include "RenderGraphUtils.h"
 #include "RHI.h"
 #include "ShaderParameterStruct.h"
+
 
 namespace
 {
@@ -107,19 +109,19 @@ public:
 
 IMPLEMENT_GLOBAL_SHADER(
 	FUTKPrototypeConstantCS,
-	"/Plugin/UTK/Private/UTK/Kernels/UTKPrototype.usf",
+	"/Plugin/UTK/Private/UTK/Kernels/UTKGenerator.usf",
 	"ConstantCS",
 	SF_Compute);
 
 IMPLEMENT_GLOBAL_SHADER(
 	FUTKPrototypeLerpCS,
-	"/Plugin/UTK/Private/UTK/Kernels/UTKPrototype.usf",
+	"/Plugin/UTK/Private/UTK/Kernels/UTKPointwise.usf",
 	"LerpCS",
 	SF_Compute);
 
 IMPLEMENT_GLOBAL_SHADER(
 	FUTKPrototypeMultiOutputCS,
-	"/Plugin/UTK/Private/UTK/Kernels/UTKPrototype.usf",
+	"/Plugin/UTK/Private/UTK/Kernels/UTKPointwise.usf",
 	"MultiOutputCS",
 	SF_Compute);
 
@@ -135,7 +137,7 @@ namespace
 		return FComputeShaderUtils::GetGroupCount(OutputSize, FIntPoint(ThreadGroupSizeX, ThreadGroupSizeY));
 	}
 
-	bool EmitConstant(const FUTKGpuOperatorEmitContext& Context, FString& OutError)
+	bool EmitConstant(const FUTKGpuKernelEmitContext& Context, FString& OutError)
 	{
 		if (Context.Inputs.Num() != 0 || Context.Outputs.Num() != 1 || !Context.Outputs[0])
 		{
@@ -175,7 +177,7 @@ namespace
 		return true;
 	}
 
-	bool EmitLerp(const FUTKGpuOperatorEmitContext& Context, FString& OutError)
+	bool EmitLerp(const FUTKGpuKernelEmitContext& Context, FString& OutError)
 	{
 		if (Context.Inputs.Num() != 2 || Context.Outputs.Num() != 1 || !Context.Inputs[0] || !Context.Inputs[1] || !Context.Outputs[0])
 		{
@@ -227,7 +229,7 @@ namespace
 		return true;
 	}
 
-	bool EmitMultiOutput(const FUTKGpuOperatorEmitContext& Context, FString& OutError)
+	bool EmitMultiOutput(const FUTKGpuKernelEmitContext& Context, FString& OutError)
 	{
 		if (Context.Inputs.Num() != 1 || Context.Outputs.Num() != 3 || !Context.Inputs[0] || !Context.Outputs[0] || !Context.Outputs[1] || !Context.Outputs[2])
 		{
@@ -266,11 +268,11 @@ namespace
 	}
 }
 
-void RegisterPrototypeGpuOperators()
+void RegisterPrototypeGpuKernels()
 {
-	FUTKGpuOperatorRegistry& Registry = FUTKGpuOperatorRegistry::Get();
+	FUTKGpuKernelRegistry& Registry = FUTKGpuKernelRegistry::Get();
 
-	Registry.RegisterEmitter(TEXT("UTK.Internal.Prototype.Constant"), &EmitConstant);
-	Registry.RegisterEmitter(TEXT("UTK.Internal.Prototype.Lerp"), &EmitLerp);
-	Registry.RegisterEmitter(TEXT("UTK.Internal.Prototype.MultiOutput"), &EmitMultiOutput);
+	Registry.RegisterKernel(UTKGpuKernelIds::GeneratorConstant(), &EmitConstant);
+	Registry.RegisterKernel(UTKGpuKernelIds::PointwiseLerp(), &EmitLerp);
+	Registry.RegisterKernel(UTKGpuKernelIds::PointwiseMultiOutput(), &EmitMultiOutput);
 }

@@ -31,7 +31,7 @@ private:
 	TMap<int32, TSharedPtr<FUTKGpuFieldSurface>> PersistentFields;
 };
 
-class FUtkGpuComputeExecutor
+class FUTKGpuComputeExecutor
 {
 public:
 	/**

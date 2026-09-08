@@ -25,7 +25,7 @@ enum class EUTKParameterType : uint8
 /**
  * Defines how one parameter is read from its node settings object.
  */
-struct UTK_API FUtkOperatorParametersDefinition
+struct UTK_API FUTKOperatorParametersDefinition
 {
 	/** Name used by the logical compute operation and future GPU kernel. */
 	FName ParameterName = NAME_None;
@@ -102,7 +102,7 @@ struct UTK_API FUTKParameterBlock
 class UTK_API FUTKOperatorParameterPacker
 {
 public:
-	static bool ValidateDefinitions(TSubclassOf<UUTKNodeSettings> SettingsClass, const TArray<FUtkOperatorParametersDefinition>& Definitions, FString& OutError);
+	static bool ValidateDefinitions(TSubclassOf<UUTKNodeSettings> SettingsClass, const TArray<FUTKOperatorParametersDefinition>& Definitions, FString& OutError);
 
-	static bool Pack(const UUTKNodeSettings* Settings, const TArray<FUtkOperatorParametersDefinition>& Definitions, FUTKParameterBlock& OutBlock, FString& OutError);
+	static bool Pack(const UUTKNodeSettings* Settings, const TArray<FUTKOperatorParametersDefinition>& Definitions, FUTKParameterBlock& OutBlock, FString& OutError);
 };

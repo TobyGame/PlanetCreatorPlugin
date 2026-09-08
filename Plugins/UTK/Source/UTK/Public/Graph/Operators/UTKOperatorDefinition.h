@@ -7,7 +7,7 @@
 
 class UUTKNode;
 
-enum class EUTKKernelFamily : uint8
+enum class EUTKExecutionFamily : uint8
 {
 	Source,
 	Rasterize,
@@ -52,11 +52,13 @@ struct FUTKOperatorDefinition
 {
 	FName OperatorId = NAME_None;
 
-	EUTKKernelFamily KernelFamily = EUTKKernelFamily::Custom;
+	FName GpuKernelId = NAME_None;
+
+	EUTKExecutionFamily ExecutionFamily = EUTKExecutionFamily::Custom;
 
 	TArray<FUTKOperatorSlotDefinition> Inputs;
 	TArray<FUTKOperatorSlotDefinition> Outputs;
-	TArray<FUtkOperatorParametersDefinition> Parameters;
+	TArray<FUTKOperatorParametersDefinition> Parameters;
 
 	bool bPrototypeOnly = false;
 	bool bSupportsPointwiseFusion = false;
@@ -93,9 +95,15 @@ public:
 		Definition.OperatorId = InOperatorId;
 	}
 
-	FUTKOperatorSpecBuilder& Family(EUTKKernelFamily InFamily)
+	FUTKOperatorSpecBuilder& Family(EUTKExecutionFamily InFamily)
 	{
-		Definition.KernelFamily = InFamily;
+		Definition.ExecutionFamily = InFamily;
+		return *this;
+	}
+
+	FUTKOperatorSpecBuilder& GpuKernelId(FName InGpuKernelId)
+	{
+		Definition.GpuKernelId = InGpuKernelId;
 		return *this;
 	}
 
@@ -113,7 +121,7 @@ public:
 
 	FUTKOperatorSpecBuilder& Parameter(FName ParameterName, FName SettingsPropertyName, EUTKParameterType ParameterType)
 	{
-		FUtkOperatorParametersDefinition& ParameterDefinition = Definition.Parameters.Emplace_GetRef();
+		FUTKOperatorParametersDefinition& ParameterDefinition = Definition.Parameters.Emplace_GetRef();
 		ParameterDefinition.ParameterName = ParameterName;
 		ParameterDefinition.SettingsPropertyName = SettingsPropertyName;
 		ParameterDefinition.Type = ParameterType;
