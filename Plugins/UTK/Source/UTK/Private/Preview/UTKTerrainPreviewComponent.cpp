@@ -3,14 +3,12 @@
 #include "Components/DynamicMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Compute/UTKGpuHeightTextureTest.h"
 #include "Core/UTKLogger.h"
 #include "Core/UTKTerrainTypes.h"
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMesh/MeshNormals.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
-#include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/Actor.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -26,8 +24,7 @@ namespace
 
 	const FName UTKHeightTextureParameterName(TEXT("UTK_HeightTexture"));
 
-	bool IsNaniteHeightTextureConfigurationValid(
-		const FUTKPreviewTerrainMapping& Mapping)
+	bool IsNaniteHeightTextureConfigurationValid(const FUTKPreviewTerrainMapping& Mapping)
 	{
 		UStaticMesh* PreviewMesh = Mapping.NanitePreviewMesh.Get();
 		if (!PreviewMesh)
@@ -103,36 +100,6 @@ namespace
 			Buffer.Height - 1);
 
 		return Buffer.Get(X, Y);
-	}
-
-	void EncodeHeightToBGRA8(const FUTKBuffer2D& Buffer, int32 Width, int32 Height, uint8* PixelBytes)
-	{
-		constexpr int32 BytesPerPixel = 4;
-
-		for (int32 Y = 0; Y < Height; ++Y)
-		{
-			const float V = Height > 1
-				? static_cast<float>(Y) / static_cast<float>(Height - 1)
-				: 0.0f;
-
-			for (int32 X = 0; X < Width; ++X)
-			{
-				const float U = Width > 1
-					? static_cast<float>(X) / static_cast<float>(Width - 1)
-					: 0.0f;
-
-				const float Height01 = FMath::Clamp(SampleLayerNearest(Buffer, U, V), 0.0f, 1.0f);
-				const uint8 EncodedHeight = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Height01 * 255.0f), 0, 255));
-
-				const int32 PixelOffset = (Y * Width + X) * BytesPerPixel;
-
-				// PF_B8G8R8A8 memory order
-				PixelBytes[PixelOffset + 0] = EncodedHeight;
-				PixelBytes[PixelOffset + 1] = EncodedHeight;
-				PixelBytes[PixelOffset + 2] = EncodedHeight;
-				PixelBytes[PixelOffset + 3] = 255;
-			}
-		}
 	}
 
 	void EncodeFlatHeightToBGRA8(int32 Width, int32 Height, uint8* PixelBytes)
@@ -269,7 +236,6 @@ void UUTKTerrainPreviewComponent::ClearPreview()
 	NaniteDisplacementParentMaterial = nullptr;
 	LastAppliedHeightTexture = nullptr;
 	ActiveHeightTexture = nullptr;
-	GpuHeightTestRenderTarget = nullptr;
 	CurrentNanitePreviewMesh = nullptr;
 
 	HeightTextureHeight = 0;
@@ -277,10 +243,7 @@ void UUTKTerrainPreviewComponent::ClearPreview()
 	LastAppliedNaniteMagnitudeUU = -1.0f;
 }
 
-void UUTKTerrainPreviewComponent::UpdateFromTerrain(
-	const FUTKTerrain& Terrain,
-	FName LayerName,
-	const FUTKPreviewTerrainMapping& Mapping)
+void UUTKTerrainPreviewComponent::UpdateFromTerrain(const FUTKTerrain& Terrain, FName LayerName, const FUTKPreviewTerrainMapping& Mapping)
 {
 	CurrentLayerName = LayerName;
 	CurrentMapping = Mapping;
@@ -491,52 +454,59 @@ bool UUTKTerrainPreviewComponent::UpdateNaniteHeightTextureBackend(const FUTKTer
 	const FUTKLayer* Layer = Terrain.FindLayer(LayerName);
 
 	if (!Layer)
-		return false;
-
-	if (!UpdateNanitePreviewMesh(Mapping))
-		return false;
-
-	bool bHasValidHeightTexture = false;
-
-	/*
-	 * Normal Phase 4.8 path: the graph compiler/executor owns generation and
-	 * the preview only consumes the selected persistent surface.
-	 */
-	if (Layer->GpuSurface.IsValid() && Layer->GpuSurface->IsValid())
 	{
-		UTexture* CompiledTexture = Layer->GpuSurface->GetTexture();
-
-		if (CompiledTexture)
-		{
-			if (ActiveHeightTexture != CompiledTexture)
-			{
-				ActiveHeightTexture = CompiledTexture;
-				LastAppliedHeightTexture = nullptr;
-			}
-
-			bHasValidHeightTexture = true;
-		}
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Nanite preview could not find layer '%s'."), *LayerName.ToString());
+		return false;
 	}
 
-	/*
- 	* Temporary fallback. This block will be removed after the graph-driven GPU
- 	* runtime has passed validation.
- 	*/
-	if (!bHasValidHeightTexture && Mapping.bUseGpuHeightTest)
-	{
-		bHasValidHeightTexture = UpdateGpuHeightTextureTest(Mapping);
-	}
+	const TSharedPtr<FUTKGpuFieldSurface>& Surface = Layer->GpuSurface;
 
-	/*
- 	* Temporary CPU reference fallback for debugging and migration.
- 	*/
-	if (!bHasValidHeightTexture)
+	if (!Surface.IsValid() || !Surface->IsValid())
 	{
-		bHasValidHeightTexture = UpdateHeightTextureFromLayer(*Layer, Mapping);
-	}
-
-	if (!bHasValidHeightTexture)
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Nanite preview layer '%s' has no valid graph-generated GPU surface."), *LayerName.ToString());
 		return false;
+	}
+
+	const FUTKFieldDescriptor& Descriptor = Surface->GetDescriptor();
+
+	if (Descriptor.ValueType != EUTKFieldType::Scalar)
+	{
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Nanite height preview requires a scalar field: '%s'."), *LayerName.ToString());
+		return false;
+	}
+
+	if (Descriptor.Domain.Width != Terrain.Domain.Width || Descriptor.Domain.Height != Terrain.Domain.Height)
+	{
+		UE_LOG(LogUTKEditor,
+			Error,
+			TEXT("[UTK] Nanite preview field '%s' has domain %dx%d, but its terrain has domain %dx%d."),
+			*LayerName.ToString(),
+			Descriptor.Domain.Width,
+			Descriptor.Domain.Height,
+			Terrain.Domain.Width,
+			Terrain.Domain.Height);
+		return false;
+	}
+
+	UTexture* CompiledTexture = Surface->GetTexture();
+
+	if (!CompiledTexture)
+	{
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Nanite preview field '%s' has no texture."), *LayerName.ToString());
+		return false;
+	}
+
+	if (!UpdateNanitePreviewMesh(Mapping) || !NaniteStaticMeshComponent)
+		return false;
+
+	if (ActiveHeightTexture != CompiledTexture)
+	{
+		ActiveHeightTexture = CompiledTexture;
+		LastAppliedHeightTexture = nullptr;
+	}
+
+	HeightTextureWidth = Descriptor.Domain.Width;
+	HeightTextureHeight = Descriptor.Domain.Height;
 
 	if (!ApplyNaniteDisplacementMaterial(Mapping))
 		return false;
@@ -549,28 +519,18 @@ bool UUTKTerrainPreviewComponent::UpdateNaniteHeightTextureBackend(const FUTKTer
 
 bool UUTKTerrainPreviewComponent::UpdateFlatNaniteHeightTextureBackend(const FUTKPreviewTerrainMapping& Mapping)
 {
-	if (!UpdateNanitePreviewMesh(Mapping))
+	if (!UpdateNanitePreviewMesh(Mapping) || !NaniteStaticMeshComponent)
 		return false;
 
-	if (Mapping.bUseGpuHeightTest)
-	{
-		if (!UpdateGpuHeightTextureTest(Mapping))
-			return false;
-	}
-	else
-	{
-		if (!UpdateFlatHeightTexture(Mapping))
-			return false;
-	}
+	if (!UpdateFlatHeightTexture(Mapping))
+		return false;
 
 	if (!ApplyNaniteDisplacementMaterial(Mapping))
 		return false;
 
-	if (!NaniteStaticMeshComponent)
-		return false;
-
 	NaniteStaticMeshComponent->SetVisibility(true, true);
 	ActiveRenderComponent = NaniteStaticMeshComponent;
+
 	return true;
 }
 
@@ -595,46 +555,6 @@ bool UUTKTerrainPreviewComponent::UpdateNanitePreviewMesh(const FUTKPreviewTerra
 	StaticMeshComponent->SetRelativeScale3D(FVector::OneVector);
 
 	StaticMeshComponent->SetBoundsScale(1.0f);
-
-	return true;
-}
-
-bool UUTKTerrainPreviewComponent::UpdateHeightTextureFromLayer(const FUTKLayer& Layer, const FUTKPreviewTerrainMapping& Mapping)
-{
-	const FUTKBuffer2D& Buffer = Layer.Data.Get();
-	if (!Buffer.IsValid())
-		return false;
-
-	const int32 TargetResolution = FMath::Clamp(Mapping.Resolution > 0 ? Mapping.Resolution : FMath::Min(Buffer.Width, Buffer.Height), 2, 4096);
-
-	const int32 Width = FMath::Min(TargetResolution, Buffer.Width);
-	const int32 Height = FMath::Min(TargetResolution, Buffer.Height);
-
-	UTexture2D* Texture = CreateOrResizeHeightTexture(Width, Height);
-	if (!Texture)
-		return false;
-
-	constexpr int32 BytesPerPixel = 4;
-	const int32 NumBytes = Width * Height * BytesPerPixel;
-
-	uint8* PixelBytes = new uint8[NumBytes];
-	EncodeHeightToBGRA8(Buffer, Width, Height, PixelBytes);
-
-	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
-
-	Texture->UpdateTextureRegions(0,
-		1,
-		Region,
-		Width * BytesPerPixel,
-		BytesPerPixel,
-		PixelBytes,
-		[](uint8* SrcData, const FUpdateTextureRegion2D* Regions){
-			delete[] SrcData;
-			delete Regions;
-		});
-
-	ActiveHeightTexture = Texture;
-	LastAppliedHeightTexture = nullptr;
 
 	return true;
 }
@@ -668,35 +588,6 @@ bool UUTKTerrainPreviewComponent::UpdateFlatHeightTexture(const FUTKPreviewTerra
 
 	ActiveHeightTexture = Texture;
 	LastAppliedHeightTexture = nullptr;
-
-	return true;
-}
-
-bool UUTKTerrainPreviewComponent::UpdateGpuHeightTextureTest(const FUTKPreviewTerrainMapping& Mapping)
-{
-	const int32 Resolution = FMath::Clamp(
-		Mapping.Resolution > 0 ? Mapping.Resolution : 512,
-		2,
-		4096);
-
-	GpuHeightTestRenderTarget = FUTKGpuHeightTextureTest::CreateOrResizeRenderTarget(this, GpuHeightTestRenderTarget, Resolution);
-
-	if (!GpuHeightTestRenderTarget)
-		return false;
-
-	FUTKGpuHeightTextureTestSettings Settings;
-	Settings.Resolution = Resolution;
-	Settings.Frequency = Mapping.GpuHeightTestFrequency;
-	Settings.Radius = Mapping.GpuHeightTestRadius;
-	Settings.Phase = Mapping.GpuHeightTestPhase;
-
-	FUTKGpuHeightTextureTest::Dispatch(GpuHeightTestRenderTarget, Settings);
-
-	ActiveHeightTexture = GpuHeightTestRenderTarget;
-	LastAppliedHeightTexture = nullptr;
-
-	HeightTextureWidth = Resolution;
-	HeightTextureHeight = Resolution;
 
 	return true;
 }
@@ -807,8 +698,12 @@ UTexture2D* UUTKTerrainPreviewComponent::CreateOrResizeHeightTexture(int32 Width
 	if (Width <= 0 || Height <= 0)
 		return nullptr;
 
-	if (HeightTexture && HeightTextureWidth == Width && HeightTextureHeight == Height)
+	if (HeightTexture && HeightTexture->GetSizeX() == Width && HeightTexture->GetSizeY() == Height)
+	{
+		HeightTextureWidth = Width;
+		HeightTextureHeight = Height;
 		return HeightTexture;
+	}
 
 	HeightTexture = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8, TEXT("UTKHeightPreviewTexture"));
 

@@ -358,14 +358,6 @@ FUTKPreviewTerrainMapping FUTKEditorApp::MakePreviewTerrainMapping() const
 	Mapping.NanitePreviewMesh = GetDefaultNanitePreviewMesh();
 	Mapping.NaniteDisplacementMaterial = GetDefaultNaniteDisplacementMaterial();
 
-	if (Asset)
-	{
-		Mapping.bUseGpuHeightTest = Asset->bPreviewUseGpuHeightTets;
-		Mapping.GpuHeightTestFrequency = Asset->PreviewGpuHeightTestFrequency;
-		Mapping.GpuHeightTestRadius = Asset->PreviewGpuHeightTestRadius;
-		Mapping.GpuHeightTestPhase = Asset->PreviewGpuHeightTestPhase;
-	}
-
 	return Mapping;
 }
 
@@ -439,16 +431,21 @@ void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain,
 
 	if (!Layer)
 	{
-		Layer = Terrain->FindLayer(TEXT("Height"));
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] 2D preview could not find requested layer '%s'."), *LayerName.ToString());
 
-		if (!Layer)
-		{
-			PreviewTexture.Reset();
-			return;
-		}
+		PreviewTexture.Reset();
+		return;
 	}
 
 	const FUTKBuffer2D& Buffer = *Layer->Data;
+
+	if (!Buffer.IsValid())
+	{
+		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] 2D preview layer '%s' has no valid CPU buffer."), *LayerName.ToString());
+
+		PreviewTexture.Reset();
+		return;
+	}
 
 	const int32 Width = Buffer.Width;
 	const int32 Height = Buffer.Height;
@@ -623,10 +620,6 @@ void FUTKEditorApp::OnWorkingObjectPropertyChanged(UObject* Object, struct FProp
 			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewResolution) ||
 			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewSeed) ||
 			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewBackend) ||
-			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, bPreviewUseGpuHeightTets) ||
-			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewGpuHeightTestFrequency) ||
-			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewGpuHeightTestRadius) ||
-			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewGpuHeightTestPhase) ||
 			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewWidthMeters) ||
 			PropertyName == GET_MEMBER_NAME_CHECKED(UUTKAsset, PreviewMaxHeightMeters);
 

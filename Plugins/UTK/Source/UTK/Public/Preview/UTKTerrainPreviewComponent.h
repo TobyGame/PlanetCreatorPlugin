@@ -12,10 +12,9 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UTexture2D;
-class UTextureRenderTarget2D;
+class UTexture;
 
 struct FUTKTerrain;
-struct FUTKLayer;
 
 UCLASS(ClassGroup=(UTK), meta=(BlueprintSpawnableComponent))
 class UTK_API UUTKTerrainPreviewComponent : public USceneComponent
@@ -53,9 +52,7 @@ private:
 	bool UpdateFlatNaniteHeightTextureBackend(const FUTKPreviewTerrainMapping& Mapping);
 
 	bool UpdateNanitePreviewMesh(const FUTKPreviewTerrainMapping& Mapping);
-	bool UpdateHeightTextureFromLayer(const FUTKLayer& Layer, const FUTKPreviewTerrainMapping& Mapping);
 	bool UpdateFlatHeightTexture(const FUTKPreviewTerrainMapping& Mapping);
-	bool UpdateGpuHeightTextureTest(const FUTKPreviewTerrainMapping& Mapping);
 	bool ApplyNaniteDisplacementMaterial(const FUTKPreviewTerrainMapping& Mapping);
 	void ApplyNaniteBoundsScale(float MagnitudeUU);
 
@@ -98,9 +95,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture> LastAppliedHeightTexture = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> GpuHeightTestRenderTarget = nullptr;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> CurrentNanitePreviewMesh = nullptr;
