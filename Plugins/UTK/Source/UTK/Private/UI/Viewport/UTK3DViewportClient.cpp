@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Preview/UTKTerrainPreviewActor.h"
 #include "Preview/UTKTerrainPreviewComponent.h"
+#include "Settings/EditorViewportSettings.h"
 
 
 FUTK3DViewportClient::FUTK3DViewportClient(TWeakPtr<FUTKEditorApp> InEditorApp, const TSharedRef<SEditorViewport>& InViewportWidget)
@@ -12,23 +13,38 @@ FUTK3DViewportClient::FUTK3DViewportClient(TWeakPtr<FUTKEditorApp> InEditorApp, 
 	  , FEditorViewportClient(nullptr, &UTKPreviewScene, InViewportWidget)
 	  , EditorApp(InEditorApp)
 {
+	FEditorViewportClient::SetViewMode(VMI_Lit);
+
+	// Preview guides
 	EngineShowFlags.SetGrid(true);
 	DrawHelper.bDrawGrid = true;
 	DrawHelper.bDrawPivot = false;
+
 	EngineShowFlags.SetSelectionOutline(false);
 	EngineShowFlags.SetSelection(false);
 	EngineShowFlags.SetModeWidgets(false);
 	EngineShowFlags.SetPivot(false);
 
-	EngineShowFlags.SetTemporalAA(false);
-	EngineShowFlags.SetAntiAliasing(false);
+	// Allow the project's ant-aliasing method, including TAA/TSR.
+	EngineShowFlags.SetAntiAliasing(true);
+	EngineShowFlags.SetTemporalAA(true);
 
-	FEditorViewportClient::SetViewMode(VMI_Lit);
-	SetRealtime(false);
+	EngineShowFlags.SetEyeAdaptation(false);
+	EngineShowFlags.SetLocalExposure(false);
 
+	// Keep presentation effect from obscuring the terrain
+	EngineShowFlags.SetBloom(false);
+	EngineShowFlags.SetMotionBlur(false);
+
+	// Render continuously so temporal rendering can update normally.
+	// This does not schedule terrain graph evaluation.
+	SetRealtime(true);
+
+	// UE 5.8 uses a continuous camera-speed value.
 	FEditorViewportCameraSpeedSettings NewCameraSpeedSettings = GetCameraSpeedSettings();
 
-	NewCameraSpeedSettings.SetRelativeSpeed(0.20f);
+	NewCameraSpeedSettings.SetUISpeedRange(0.01, 1.0f);
+	NewCameraSpeedSettings.SetCurrentSpeed(0.1f);
 
 	SetCameraSpeedSettings(NewCameraSpeedSettings);
 

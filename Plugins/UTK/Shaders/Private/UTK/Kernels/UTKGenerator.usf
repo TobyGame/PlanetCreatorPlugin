@@ -1,4 +1,5 @@
-﻿#include "/Plugin/UTK/Private/UTK/Library/UTKField.ush"
+﻿#include "/Engine/Public/Platform.ush"
+#include "/Plugin/UTK/Private/UTK/Library/UTKField.ush"
 
 int2 OutputSize;
 float Value;
