@@ -45,6 +45,9 @@ UTK_DEFINE_NODE(
 	.Output(TEXT("Low"), EUTKFieldType::Scalar)
 	.Output(TEXT("High"), EUTKFieldType::Scalar)
 	.Operator(TEXT("UTK.Internal.Prototype.MultiOutput"))
+	.Modifiers(
+		FUTKNodeModifierPolicy::Terrain(TEXT("In"), TEXT("High"))
+		.WeightedOutput(TEXT("Low")))
 	.Internal());
 
 void RegisterMathNodes()

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "UTKNodeSettings.h"
 #include "Graph/UTKFieldTypes.h"
+#include "Graph/Nodes/UTKNodeModifierPolicy.h"
 
 
 /**
@@ -63,6 +64,8 @@ struct FUTKNodeDefinition
 	/** Resolved by FUTKOperatorRegistry during evaluation */
 	FName OperatorId = NAME_None;
 
+	FUTKNodeModifierPolicy ModifierPolicy;
+
 	EUTKNodeExposure Exposure = EUTKNodeExposure::Production;
 
 	bool IsValid(FString* OutError = nullptr) const
@@ -91,6 +94,16 @@ struct FUTKNodeDefinition
 				return Fail(TEXT("Node pin names must be unique."));
 
 			SeenPins.Add(Pin.Name);
+		}
+
+		FString ModifierError;
+
+		if (!ModifierPolicy.Validate(*this, ModifierError))
+		{
+			if (OutError)
+				*OutError = ModifierError;
+
+			return false;
 		}
 
 		return true;
@@ -151,6 +164,12 @@ public:
 	FUTKNodeSpecBuilder& Internal()
 	{
 		Definition.Exposure = EUTKNodeExposure::Internal;
+		return *this;
+	}
+
+	FUTKNodeSpecBuilder& Modifiers(const FUTKNodeModifierPolicy& InPolicy)
+	{
+		Definition.ModifierPolicy = InPolicy;
 		return *this;
 	}
 
