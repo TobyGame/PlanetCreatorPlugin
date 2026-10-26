@@ -29,6 +29,8 @@ struct UTK_API FUTKResolvedInput
 
 	/** Whether this input is required by the node definition. */
 	bool bRequired = false;
+
+	EUTKNodePinRole Role = EUTKNodePinRole::Operator;
 };
 
 /**

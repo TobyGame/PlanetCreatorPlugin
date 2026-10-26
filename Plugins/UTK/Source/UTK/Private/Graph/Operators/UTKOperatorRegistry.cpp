@@ -3,6 +3,7 @@
 #include "Core/UTKLogger.h"
 #include "Graph/Nodes/UTKNodeDefinition.h"
 #include "Graph/Compute/UTKOperatorParameters.h"
+#include "Graph/Nodes/UTKModifierNodeSettings.h"
 
 FUTKOperatorRegistry& FUTKOperatorRegistry::Get()
 {
@@ -55,11 +56,21 @@ bool FUTKOperatorRegistry::ValidateNodeDefinition(const FUTKNodeDefinition& Node
 		return false;
 	}
 
+	if (NodeDefinition.ModifierPolicy.IsConfigured() && (!NodeDefinition.SettingsClass ||
+		!NodeDefinition.SettingsClass->IsChildOf(UUTKModifierNodeSettings::StaticClass())))
+	{
+		OutError = TEXT("Modifier-enabled nodes require settings derived from UUTKModifierNodeSettings.");
+		return false;
+	}
+
 	TArray<const FUTKNodePinDefinition*> InputPins;
 	TArray<const FUTKNodePinDefinition*> OutputPins;
 
 	for (const FUTKNodePinDefinition& Pin : NodeDefinition.Pins)
 	{
+		if (Pin.Role != EUTKNodePinRole::Operator)
+			continue;
+
 		(Pin.bInput ? InputPins : OutputPins).Add(&Pin);
 	}
 

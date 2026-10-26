@@ -21,4 +21,10 @@ namespace UTKGpuKernelIds
 		static const FName Id(TEXT("UTK.Kernel.Pointwise.MultiOutput"));
 		return Id;
 	}
+
+	inline const FName& PointwiseProcessMask()
+	{
+		static const FName Id(TEXT("UTK.Kernel.Pointwise.ProcessMask"));
+		return Id;
+	}
 }

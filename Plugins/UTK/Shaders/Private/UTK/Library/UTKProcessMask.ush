@@ -1,0 +1,30 @@
+﻿#ifndef UTK_PROCESS_MASK_USH
+#define UTK_PROCESS_MASK_USH
+
+float UTK_ProcessMaskWeight(float MaskValue, float Influence, bool HasMask, bool InvertMask)
+{
+	float Coverage = 1.0f;
+
+	if (HasMask)
+	{
+		Coverage = isfinite(MaskValue) ? saturate(MaskValue) : 0.0f;
+
+		if (InvertMask)
+			Coverage = 1.0f - Coverage;
+	}
+
+	return Coverage * saturate(Influence);
+}
+
+float UTK_ProcessMaskComposite(float Reference, float Raw, float Weight, bool WeightedOutput)
+{
+	if (Weight <= 0.0f)
+		return WeightedOutput ? 0.0f : Reference;
+
+	if (Weight >= 1.0f)
+		return Raw;
+
+	return WeightedOutput ? Raw * Weight : lerp(Reference, Raw, Weight);
+}
+
+#endif

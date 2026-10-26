@@ -48,6 +48,7 @@ public:
 
 	virtual void PostLoad() override;
 	virtual void PostDuplicate(bool bDuplicateForPIE) override;
+	virtual void PostPasteNode() override;
 
 	void SetDefinition(const FUTKNodeDefinition& InDefinition);
 	const FUTKNodeDefinition& GetDefinition() const;

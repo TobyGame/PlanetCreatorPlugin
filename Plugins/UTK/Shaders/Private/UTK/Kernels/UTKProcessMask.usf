@@ -1,0 +1,31 @@
+﻿#include "/Engine/Public/Platform.ush"
+#include "/Plugin/UTK/Private/UTK/Library/UTKField.ush"
+#include "/Plugin/UTK/Private/UTK/Library/UTKProcessMask.ush"
+
+int2 OutputSize;
+float Influence;
+uint InvertMask;
+uint HasMask;
+uint WeightedOutput;
+
+Texture2D<float> ReferenceTexture;
+Texture2D<float> RawTexture;
+Texture2D<float> MaskTexture;
+RWTexture2D<float> OutputTexture;
+
+[numthreads(8, 8, 1)]
+void ProcessMaskCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+	const uint2 Pixel = DispatchThreadId.xy;
+
+	if (!UTK_IsInsideField(Pixel, OutputSize))
+		return;
+
+	const int3 Address = int3(Pixel, 0);
+
+	const float MaskValue = HasMask != 0u ? MaskTexture.Load(Address) : 1.0f;
+
+	const float Weigth = UTK_ProcessMaskWeight(MaskValue, Influence, HasMask != 0u, InvertMask != 0u);
+
+	OutputTexture[Pixel] = UTK_ProcessMaskComposite(ReferenceTexture.Load(Address), RawTexture.Load(Address), Weigth, WeightedOutput != 0u);
+}

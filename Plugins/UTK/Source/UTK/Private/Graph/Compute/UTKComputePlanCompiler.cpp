@@ -5,6 +5,7 @@
 #include "Graph/Operators/UTKOperatorRegistry.h"
 #include "Graph/UTKGraphEvaluation.h"
 #include "Misc/ScopeExit.h"
+#include "Graph/Modifiers/UTKProcessMask.h"
 
 namespace
 {
@@ -116,6 +117,9 @@ namespace
 			TArray<FUTKLogicalFieldHandle> InputFields;
 			InputFields.Reserve(ResolvedInputs.Num());
 
+			FUTKLogicalFieldHandle ReferenceField;
+			FUTKLogicalFieldHandle MaskField;
+
 			for (const FUTKResolvedInput& ResolvedInput : ResolvedInputs)
 			{
 				FUTKLogicalFieldHandle InputField;
@@ -131,11 +135,16 @@ namespace
 					return false;
 				}
 
-				/**
-				 * A disconnected optional input is represented by an invalid
-				 * logical field handle. Its slot is still preserved.
-				 */
-				InputFields.Add(InputField);
+				if (ResolvedInput.Role == EUTKNodePinRole::ProcessMask)
+					MaskField = InputField;
+				else
+				{
+					//Preserve optional slots belonging to the main operator.
+					InputFields.Add(InputField);
+
+					if (ResolvedInput.InputPinName == NodeDefinition.ModifierPolicy.ReferenceInputPin)
+						ReferenceField = InputField;
+				}
 			}
 
 			FUTKParameterBlock ParameterBlock;
@@ -210,6 +219,9 @@ namespace
 				OutError = FString::Printf(TEXT("Failed to add compute operation for node '%s'."), *NodeDefinition.TypeId.ToString());
 				return false;
 			}
+
+			if (!UTKProcessMask::AppendToPlan(*Node, Plan, ReferenceField, MaskField, OutputFields, OutError))
+				return false;
 
 			for (int32 OutputIndex = 0; OutputIndex < OutputPins.Num(); ++OutputIndex)
 			{

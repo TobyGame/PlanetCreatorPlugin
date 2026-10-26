@@ -39,6 +39,12 @@ struct UTK_API FUTKNodeModifierPolicy
 		return *this;
 	}
 
+	static const FName& GetMaskPinName()
+	{
+		static const FName Name(TEXT("Mask"));
+		return Name;
+	}
+
 	/**
 	 * Partial configuration must also pass validation.
 	 * This is not an execution enable/disable switch.

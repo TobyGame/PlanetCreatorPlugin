@@ -37,6 +37,10 @@ bool FUTKNodeModifierPolicyTest::RunTest(const FString& Parameters)
 	FUTKNodeDefinition Candidate = ValidDefinition;
 	Candidate.ModifierPolicy = FUTKNodeModifierPolicy();
 
+	Candidate.Pins.RemoveAll([](const FUTKNodePinDefinition& Pin){
+		return Pin.Role == EUTKNodePinRole::ProcessMask;
+	});
+
 	bPassed &= TestTrue(
 		TEXT("Nodes without modifiers remain valid"),
 		Candidate.IsValid(&Error));

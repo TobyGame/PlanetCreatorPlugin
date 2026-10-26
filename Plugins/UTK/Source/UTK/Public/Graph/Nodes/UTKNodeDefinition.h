@@ -6,6 +6,12 @@
 #include "Graph/Nodes/UTKNodeModifierPolicy.h"
 
 
+enum class EUTKNodePinRole : uint8
+{
+	Operator,
+	ProcessMask,
+};
+
 /**
  * Logical pin definition.
  * 
@@ -24,6 +30,8 @@ struct FUTKNodePinDefinition
 	FName DefaultLayerName = NAME_None;
 
 	bool bComputeOnlyIfConnected = false;
+
+	EUTKNodePinRole Role = EUTKNodePinRole::Operator;
 
 	FUTKNodePinDefinition() = default;
 
@@ -84,6 +92,7 @@ struct FUTKNodeDefinition
 			return Fail(TEXT("Node operator id is required."));
 
 		TSet<FName> SeenPins;
+		int32 MaskPinCount = 0;
 
 		for (const FUTKNodePinDefinition& Pin : Pins)
 		{
@@ -94,7 +103,22 @@ struct FUTKNodeDefinition
 				return Fail(TEXT("Node pin names must be unique."));
 
 			SeenPins.Add(Pin.Name);
+
+			if (Pin.Role == EUTKNodePinRole::ProcessMask)
+			{
+				++MaskPinCount;
+
+				if (!ModifierPolicy.IsConfigured()
+					|| Pin.Name != FUTKNodeModifierPolicy::GetMaskPinName()
+					|| !Pin.bInput
+					|| Pin.bRequired
+					|| Pin.FieldType != EUTKFieldType::Scalar)
+					return Fail(TEXT("A process Mask must be an optional scalar input on a modifier-enabled node."));
+			}
 		}
+
+		if (ModifierPolicy.IsConfigured() && MaskPinCount != 1)
+			return Fail(TEXT("A modifier-enabled node requires exactly one process Mask input."));
 
 		FString ModifierError;
 
@@ -175,7 +199,19 @@ public:
 
 	FUTKNodeDefinition Build() const
 	{
-		return Definition;
+		FUTKNodeDefinition Result = Definition;
+
+		if (Result.ModifierPolicy.IsConfigured())
+		{
+			FUTKNodePinDefinition& MaskPin = Result.Pins.Emplace_GetRef(
+				FUTKNodeModifierPolicy::GetMaskPinName(),
+				EUTKFieldType::Scalar,
+				true,
+				false);
+			MaskPin.Role = EUTKNodePinRole::ProcessMask;
+		}
+
+		return Result;
 	}
 
 private:

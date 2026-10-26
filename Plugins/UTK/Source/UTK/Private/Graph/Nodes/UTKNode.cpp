@@ -20,12 +20,20 @@ void UUTKNode::PostDuplicate(bool bDuplicateForPIE)
 	RebuildDefinitionFromType();
 }
 
+void UUTKNode::PostPasteNode()
+{
+	Super::PostPasteNode();
+	RebuildDefinitionFromType();
+}
+
 void UUTKNode::AllocateDefaultPins()
 {
 	for (const auto& PinDef : NodeDefinition.Pins)
 	{
 		const EEdGraphPinDirection Direction = PinDef.bInput ? EGPD_Input : EGPD_Output;
-		CreatePin(Direction, NAME_None, PinDef.Name);
+
+		if (!FindPin(PinDef.Name, Direction))
+			CreatePin(Direction, NAME_None, PinDef.Name);
 	}
 }
 
@@ -110,6 +118,10 @@ void UUTKNode::RebuildDefinitionFromType()
 		return;
 
 	FUTKNodeDefinition Definition;
+
 	if (FUTKNodeFactory::Get().GetDefinition(NodeType, Definition))
+	{
 		SetDefinition(Definition);
+		AllocateDefaultPins();
+	}
 }

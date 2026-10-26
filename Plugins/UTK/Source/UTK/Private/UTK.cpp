@@ -18,6 +18,7 @@
 #include "Graph/Operators/UTKPrototypeOperators.h"
 #include "Graph/Compute/UTKGpuKernelRegistry.h"
 #include "Graph/Operators/UTKPrototypeGpuKernels.h"
+#include "Graph/Modifiers/UTKProcessMask.h"
 
 #define LOCTEXT_NAMESPACE "FUTKModule"
 
@@ -75,6 +76,10 @@ void FUTKModule::RegisterEditorIntegrations()
 
 	RegisterPrototypeOperators();
 	RegisterPrototypeGpuKernels();
+
+	UTKProcessMask::RegisterOperator();
+	UTKProcessMask::RegisterGpuKernel();
+
 	RegisterMathNodes();
 
 	bEditorIntegrationsRegistered = true;

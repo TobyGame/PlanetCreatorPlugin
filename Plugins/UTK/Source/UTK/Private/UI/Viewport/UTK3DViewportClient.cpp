@@ -43,7 +43,7 @@ FUTK3DViewportClient::FUTK3DViewportClient(TWeakPtr<FUTKEditorApp> InEditorApp, 
 	// UE 5.8 uses a continuous camera-speed value.
 	FEditorViewportCameraSpeedSettings NewCameraSpeedSettings = GetCameraSpeedSettings();
 
-	NewCameraSpeedSettings.SetUISpeedRange(0.01, 1.0f);
+	NewCameraSpeedSettings.SetUISpeedRange(0.01f, 1.0f);
 	NewCameraSpeedSettings.SetCurrentSpeed(0.1f);
 
 	SetCameraSpeedSettings(NewCameraSpeedSettings);

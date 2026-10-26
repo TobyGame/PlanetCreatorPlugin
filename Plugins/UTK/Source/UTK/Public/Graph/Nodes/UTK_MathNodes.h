@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UTKNodeSettings.h"
+#include "Graph/Nodes/UTKModifierNodeSettings.h"
 #include "UTK_MathNodes.generated.h"
 
 UCLASS()
@@ -28,7 +29,7 @@ public:
 };
 
 UCLASS()
-class UUTKMultiOutputTestSettings : public UUTKNodeSettings
+class UUTKMultiOutputTestSettings : public UUTKModifierNodeSettings
 {
 	GENERATED_BODY()
 };

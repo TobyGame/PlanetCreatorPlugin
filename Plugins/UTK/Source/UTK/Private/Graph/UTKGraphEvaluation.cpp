@@ -8,6 +8,7 @@
 #include "Graph/Compute/UTKComputePlanCompiler.h"
 #include "Graph/Compute/UTKGpuComputeExecutor.h"
 #include "Graph/Compute/UTKGpuFieldSurface.h"
+#include "Modifiers/UTKProcessMask.h"
 
 
 bool ResolveInputsForNode(const UUTKNode* Node, TArray<FUTKResolvedInput>& OutInputs)
@@ -32,6 +33,7 @@ bool ResolveInputsForNode(const UUTKNode* Node, TArray<FUTKResolvedInput>& OutIn
 		Resolved.InputPinName = PinDef.Name;
 		Resolved.DefaultLayerName = PinDef.DefaultLayerName;
 		Resolved.bRequired = PinDef.bRequired;
+		Resolved.Role = PinDef.Role;
 
 		// Find the actual graph pin that corresponds to this logical input.
 		// UEdGrapNode::FindPin has a const overload, so we can call it on a const node
@@ -138,6 +140,9 @@ namespace
 		TArray<FUTKNodeInput> Inputs;
 		Inputs.Reserve(ResolvedInputs.Num());
 
+		FUTKNodeInput ReferenceInput;
+		FUTKNodeInput MaskInput;
+
 		for (const FUTKResolvedInput& Resolved : ResolvedInputs)
 		{
 			TSharedPtr<FUTKTerrain> UpstreamTerrain;
@@ -158,7 +163,17 @@ namespace
 				}
 			}
 
-			Inputs.Emplace(UpstreamTerrain, Resolved.DefaultLayerName);
+			const FUTKNodeInput Input(UpstreamTerrain, Resolved.DefaultLayerName);
+
+			if (Resolved.Role == EUTKNodePinRole::ProcessMask)
+				MaskInput = Input;
+			else
+			{
+				Inputs.Add(Input);
+
+				if (Resolved.InputPinName == Definition.ModifierPolicy.ReferenceInputPin)
+					ReferenceInput = Input;
+			}
 		}
 
 		TArray<FUTKNodeOutput> Outputs;
@@ -201,7 +216,12 @@ namespace
 
 		FString EvaluationError;
 
-		const bool bSuccess = Operator->ReferenceEvaluator(Request, Outputs, EvaluationError);
+		bool bSuccess = Operator->ReferenceEvaluator(Request, Outputs, EvaluationError);
+
+		if (bSuccess)
+		{
+			bSuccess = UTKProcessMask::ApplyReference(*Node, ReferenceInput, MaskInput, Outputs, EvaluationError);
+		}
 
 		Diagnostics.LastEvaluationTime = (FPlatformTime::Seconds() - StartTime) * 1000.0;
 
