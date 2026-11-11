@@ -134,10 +134,15 @@ TSharedPtr<FUTKEditorApp> FUTKEditorApp::GetLastInstance()
 
 void FUTKEditorApp::SetFocusedNode(UUTKNode* InNode)
 {
+	if (InNode && (!GetGraph() || !GetGraph()->Nodes.Contains(InNode)))
+		return;
+
 	if (FocusedNode.Get() == InNode)
 		return;
 
 	FocusedNode = InNode;
+
+	PreviewTargetChanged.Broadcast();
 
 	MarkPreviewSettingsChanged();
 	EvaluateCurrentSelectionForPreview();
@@ -300,26 +305,6 @@ uint32 FUTKEditorApp::ComputeWorkingGraphConnectionHash() const
 	return FinalHash;
 }
 
-static bool GetPrimaryOutputPinFromDefinition(UUTKNode* Node, FName& OutPinName, FName& OutLayerName)
-{
-	if (!Node)
-		return false;
-
-	const FUTKNodeDefinition& Def = Node->GetDefinition();
-
-	for (const FUTKNodePinDefinition& Pin : Def.Pins)
-	{
-		if (!Pin.bInput)
-		{
-			OutPinName = Pin.Name;
-			OutLayerName = Pin.DefaultLayerName;
-			return true;
-		}
-	}
-
-	return false;
-}
-
 FName FUTKEditorApp::GetPreviewOutputPinOverrideForNode(const UUTKNode* Node) const
 {
 	if (!Node)
@@ -336,10 +321,74 @@ void FUTKEditorApp::SetPreviewOutputPinOverrideForNode(const UUTKNode* Node, FNa
 	if (!Node)
 		return;
 
+	if (!OutputPinName.IsNone())
+	{
+		const FUTKNodePinDefinition* Pin = Node->FindPinDefinition(OutputPinName, EGPD_Output);
+
+		if (!Pin || Pin->DefaultLayerName.IsNone())
+			OutputPinName = NAME_None;
+	}
+
+	if (GetPreviewOutputPinOverrideForNode(Node) == OutputPinName)
+		return;
+
 	if (OutputPinName.IsNone())
 		PreviewOutputPinOverrides.Remove(Node->NodeGuid);
 	else
 		PreviewOutputPinOverrides.Add(Node->NodeGuid, OutputPinName);
+
+	PreviewTargetChanged.Broadcast();
+}
+
+FUTKPreviewTarget FUTKEditorApp::ResolvePreviewTarget() const
+{
+	FUTKPreviewTarget ResolvedTarget;
+
+	UUTKGraph* WorkingGraph = GetGraph();
+
+	if (bIsClosing || !WorkingGraph)
+		return ResolvedTarget;
+
+	auto IsInWorgingGraph = [WorkingGraph](UUTKNode* CandidateNode){
+		return CandidateNode && WorkingGraph->Nodes.Contains(CandidateNode);
+	};
+
+	if (IsInWorgingGraph(FocusedNode.Get()))
+		ResolvedTarget.Node = FocusedNode.Get();
+	else if (IsInWorgingGraph(SelectedNode.Get()))
+		ResolvedTarget.Node = SelectedNode.Get();
+
+	if (!ResolvedTarget.Node)
+		return ResolvedTarget;
+
+	const FName OverrideName = GetPreviewOutputPinOverrideForNode(ResolvedTarget.Node);
+
+	const FUTKNodePinDefinition* FallbackPin = nullptr;
+
+	for (const FUTKNodePinDefinition& Pin : ResolvedTarget.Node->GetDefinition().Pins)
+	{
+		if (Pin.bInput || Pin.DefaultLayerName.IsNone())
+			continue;
+
+		if (!FallbackPin)
+			FallbackPin = &Pin;
+
+		if (!OverrideName.IsNone() && Pin.Name == OverrideName)
+		{
+			ResolvedTarget.OutputPinName = Pin.Name;
+			ResolvedTarget.LayerName = Pin.DefaultLayerName;
+			return ResolvedTarget;
+		}
+	}
+
+	// Preserve the existing first-declared-output fallback
+	if (FallbackPin)
+	{
+		ResolvedTarget.OutputPinName = FallbackPin->Name;
+		ResolvedTarget.LayerName = FallbackPin->DefaultLayerName;
+	}
+
+	return ResolvedTarget;
 }
 
 FUTKPreviewTerrainMapping FUTKEditorApp::MakePreviewTerrainMapping() const
@@ -368,55 +417,21 @@ FUTKPreviewTerrainMapping FUTKEditorApp::GetPreviewTerrainMapping() const
 
 TSharedPtr<FUTKTerrain> FUTKEditorApp::EvaluatePreview(int32 ResolutionX, int32 ResolutionY, int32 Seed, FName& OutPreviewLayerName)
 {
-	UUTKNode* PreviewNode = nullptr;
+	OutPreviewLayerName = NAME_None;
 
-	if (FocusedNode.IsValid())
-		PreviewNode = FocusedNode.Get();
-	else
-		PreviewNode = SelectedNode.Get();
+	const FUTKPreviewTarget ResolvedTarget = ResolvePreviewTarget();
 
-	if (!PreviewNode)
+	if (!ResolvedTarget.IsValid())
 		return nullptr;
 
-	const FName OverridePinName = GetPreviewOutputPinOverrideForNode(PreviewNode);
-	const FUTKNodeDefinition& Definition = PreviewNode->GetDefinition();
+	FUTKNodeExecutionContext Context(ResolutionX, ResolutionY, Seed);
 
-	FName OutputPinName;
-	FName LayerName;
+	Context.GraphRevision = GraphRevision;
+	Context.PreviewRevision = PreviewRevision;
 
-	bool bFoundPin = false;
+	OutPreviewLayerName = ResolvedTarget.LayerName;
 
-	if (!OverridePinName.IsNone())
-	{
-		for (const FUTKNodePinDefinition& Pin : Definition.Pins)
-		{
-			if (!Pin.bInput && Pin.Name == OverridePinName)
-			{
-				OutputPinName = Pin.Name;
-				LayerName = Pin.DefaultLayerName;
-				bFoundPin = true;
-				break;
-			}
-		}
-
-		if (!bFoundPin)
-			const_cast<FUTKEditorApp*>(this)->SetPreviewOutputPinOverrideForNode(PreviewNode, NAME_None);
-	}
-
-	if (!bFoundPin)
-	{
-		if (!GetPrimaryOutputPinFromDefinition(PreviewNode, OutputPinName, LayerName))
-			return nullptr;
-	}
-
-	FUTKNodeExecutionContext Ctx(ResolutionX, ResolutionY, Seed);
-	Ctx.GraphRevision = GraphRevision;
-	Ctx.PreviewRevision = PreviewRevision;
-
-	TSharedPtr<FUTKTerrain> Terrain = EvaluateNodeOutput(PreviewNode, OutputPinName, Ctx);
-
-	OutPreviewLayerName = LayerName;
-	return Terrain;
+	return EvaluateNodeOutput(ResolvedTarget.Node, ResolvedTarget.OutputPinName, Context);
 }
 
 void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain, FName LayerName)
@@ -526,12 +541,9 @@ void FUTKEditorApp::EvaluateCurrentSelectionForPreview()
 
 	UUTKNode* PreviewNode = nullptr;
 
-	if (FocusedNode.IsValid())
-		PreviewNode = FocusedNode.Get();
-	else
-		PreviewNode = SelectedNode.Get();
+	const FUTKPreviewTarget ResolvedTarget = ResolvePreviewTarget();
 
-	if (!PreviewNode)
+	if (!ResolvedTarget.IsValid())
 	{
 		BroadcastFlatPreview();
 		return;
@@ -571,6 +583,8 @@ void FUTKEditorApp::EvaluateCurrentSelectionForPreview()
 void FUTKEditorApp::OnWorkingGraphChanged(const FEdGraphEditAction& Action)
 {
 	if (bIsClosing || bSuppressChangeNotifications) return;
+
+	PreviewTargetChanged.Broadcast();
 
 	const uint32 NewHash = ComputeWorkingGraphConnectionHash();
 
@@ -785,6 +799,7 @@ void FUTKEditorApp::OnClose()
 	SelectedNodeChanged.Clear();
 	PreviewTerrainChanged.Clear();
 	PreviewTerrainCleared.Clear();
+	PreviewTargetChanged.Clear();
 
 	if (UTKGraph.Get() && GraphChangedListenerHandle.IsValid())
 	{
@@ -889,6 +904,11 @@ void FUTKEditorApp::PostUndo(bool bSuccess)
 	{
 		GraphUI->NotifyGraphChanged();
 	}
+
+	if (bSuccess && !bIsClosing && !bSuppressChangeNotifications)
+	{
+		PreviewTargetChanged.Broadcast();
+	}
 }
 
 void FUTKEditorApp::PostRedo(bool bSuccess)
@@ -896,6 +916,11 @@ void FUTKEditorApp::PostRedo(bool bSuccess)
 	if (GraphUI.IsValid())
 	{
 		GraphUI->NotifyGraphChanged();
+	}
+
+	if (bSuccess && !bIsClosing && !bSuppressChangeNotifications)
+	{
+		PreviewTargetChanged.Broadcast();
 	}
 }
 
@@ -953,6 +978,7 @@ void FUTKEditorApp::OnGraphSelectionChanged(const TSet<UObject*>& NewSelection)
 	if (OldNode != NewSelectedNode)
 	{
 		SelectedNodeChanged.Broadcast(NewSelectedNode);
+		PreviewTargetChanged.Broadcast();
 		EvaluateCurrentSelectionForPreview();
 	}
 }

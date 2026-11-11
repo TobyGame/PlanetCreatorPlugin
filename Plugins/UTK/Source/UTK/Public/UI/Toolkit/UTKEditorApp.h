@@ -13,17 +13,23 @@ class FUTKEditorMode;
 class UUTKNode;
 class UUTKEditorPreviewSettings;
 
-DECLARE_MULTICAST_DELEGATE_OneParam(
-	FUTKOnSelectedNodeChanged,
-	UUTKNode*)
-DECLARE_MULTICAST_DELEGATE_ThreeParams(
-	FUTKOnPreviewTerrainChanged,
-	const TSharedPtr<FUTKTerrain>&,
-	FName,
-	const FUTKPreviewTerrainMapping&)
-DECLARE_MULTICAST_DELEGATE_OneParam(
-	FUTKOnPreviewTerrainCleared,
-	const FUTKPreviewTerrainMapping&)
+/** Transient editor-thread snapshot. Does not own data or resources. */
+struct FUTKPreviewTarget
+{
+	UUTKNode* Node = nullptr;
+	FName OutputPinName = NAME_None;
+	FName LayerName = NAME_None;
+
+	bool IsValid() const
+	{
+		return Node && !OutputPinName.IsNone() && !LayerName.IsNone();
+	}
+};
+
+DECLARE_MULTICAST_DELEGATE(FUTKOnPreviewTargetChanged);
+DECLARE_MULTICAST_DELEGATE_OneParam(FUTKOnSelectedNodeChanged, UUTKNode*)
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FUTKOnPreviewTerrainChanged, const TSharedPtr<FUTKTerrain>&, FName, const FUTKPreviewTerrainMapping&)
+DECLARE_MULTICAST_DELEGATE_OneParam(FUTKOnPreviewTerrainCleared, const FUTKPreviewTerrainMapping&)
 
 /**
  * Core class for the UTK Generator Tool Editor
@@ -55,12 +61,14 @@ public:
 	void EvaluateCurrentSelectionForPreview();
 	FName GetPreviewOutputPinOverrideForNode(const UUTKNode* Node) const;
 	void SetPreviewOutputPinOverrideForNode(const UUTKNode* Node, FName OutputPinName);
+	FUTKPreviewTarget ResolvePreviewTarget() const;
 
 	UUTKNode* GetSelectedNode() const { return SelectedNode.Get(); }
 
 	FUTKOnSelectedNodeChanged& OnSelectedNodeChanged() { return SelectedNodeChanged; }
 	FUTKOnPreviewTerrainChanged& OnPreviewTerrainChanged() { return PreviewTerrainChanged; }
 	FUTKOnPreviewTerrainCleared& OnPreviewTerrainCleared() { return PreviewTerrainCleared; }
+	FUTKOnPreviewTargetChanged& OnPreviewTargetChanged() { return PreviewTargetChanged; }
 
 	void OnGraphSelectionChanged(const TSet<UObject*>& NewSelection);
 
@@ -107,6 +115,7 @@ private:
 	FUTKOnSelectedNodeChanged SelectedNodeChanged;
 	FUTKOnPreviewTerrainChanged PreviewTerrainChanged;
 	FUTKOnPreviewTerrainCleared PreviewTerrainCleared;
+	FUTKOnPreviewTargetChanged PreviewTargetChanged;
 
 	bool bWorkingDirty = false;
 	bool bIsClosing = false;

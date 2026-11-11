@@ -2,20 +2,15 @@
 #include "Graph/Nodes/UTKNode.h"
 #include "UI/Toolkit/UTKEditorApp.h"
 #include "UI/Viewport/SUTK3DViewport.h"
+#include "Templates/UnrealTemplate.h"
 
 FUTKViewportTab::FUTKViewportTab(TSharedPtr<FUTKEditorApp> InEditor)
 	: FUTKTabFactory(FName("ViewportTab"), InEditor), Editor(InEditor)
 {
 	if (InEditor.IsValid())
 	{
-		SelectedNodeChangedHandle = InEditor->OnSelectedNodeChanged().AddLambda([this](UUTKNode* /*NewNode*/){
+		PreviewTargetChangedHandle = InEditor->OnPreviewTargetChanged().AddLambda([this](){
 			this->RefreshOutputPinOptions();
-
-			if (this->OutputComboBox.IsValid())
-			{
-				this->OutputComboBox->RefreshOptions();
-				this->OutputComboBox->SetSelectedItem(this->CurrentOutputSelection);
-			}
 		});
 	}
 }
@@ -24,10 +19,10 @@ FUTKViewportTab::~FUTKViewportTab()
 {
 	TSharedPtr<FUTKEditorApp> PinnedEditor = Editor.Pin();
 
-	if (PinnedEditor.IsValid() && SelectedNodeChangedHandle.IsValid())
+	if (PinnedEditor.IsValid() && PreviewTargetChangedHandle.IsValid())
 	{
-		PinnedEditor->OnSelectedNodeChanged().Remove(SelectedNodeChangedHandle);
-		SelectedNodeChangedHandle.Reset();
+		PinnedEditor->OnPreviewTargetChanged().Remove(PreviewTargetChangedHandle);
+		PreviewTargetChangedHandle.Reset();
 	}
 
 	OutputComboBox.Reset();
@@ -66,42 +61,49 @@ FText FUTKViewportTab::GetCurrentOutputSelectionText() const
 
 void FUTKViewportTab::RefreshOutputPinOptions() const
 {
+	if (bRefreshingOutputSelection)
+		return;
+
+	TGuardValue<bool> RefreshGuard(bRefreshingOutputSelection, true);
+
+	// Suppress callbacks during the entire programmatic synchronization.
+	if (OutputComboBox.IsValid())
+		OutputComboBox->ClearSelection();
+
 	OutputPinOptions.Reset();
 	CurrentOutputSelection.Reset();
 
 	TSharedPtr<FUTKEditorApp> PinnedEditor = Editor.Pin();
-	if (!PinnedEditor.IsValid())
-		return;
 
-	UUTKNode* PreviewNode = PinnedEditor->GetFocusedNode();
-	if (!PreviewNode)
-		PreviewNode = PinnedEditor->GetSelectedNode();
-
-	if (!PreviewNode)
-		return;
-
-	const FUTKNodeDefinition& Def = PreviewNode->GetDefinition();
-	const FName OverrideName = PinnedEditor->GetPreviewOutputPinOverrideForNode(PreviewNode);
-
-	TSharedPtr<FName> FirstItem;
-
-	for (const FUTKNodePinDefinition& Pin : Def.Pins)
+	if (PinnedEditor.IsValid())
 	{
-		if (!Pin.bInput)
+		const FUTKPreviewTarget ResolvedTarget = PinnedEditor->ResolvePreviewTarget();
+
+		if (ResolvedTarget.Node)
 		{
-			TSharedPtr<FName> Item = MakeShared<FName>(Pin.Name);
-			if (!FirstItem.IsValid())
-				FirstItem = Item;
+			for (const FUTKNodePinDefinition& Pin : ResolvedTarget.Node->GetDefinition().Pins)
+			{
+				if (Pin.bInput || Pin.DefaultLayerName.IsNone())
+					continue;
 
-			OutputPinOptions.Add(Item);
+				TSharedPtr<FName> Item = MakeShared<FName>(Pin.Name);
+				OutputPinOptions.Add(Item);
 
-			if (!OverrideName.IsNone() && OverrideName == Pin.Name)
-				CurrentOutputSelection = Item;
+				if (Pin.Name == ResolvedTarget.OutputPinName)
+					CurrentOutputSelection = Item;
+			}
 		}
 	}
 
-	if (!CurrentOutputSelection.IsValid())
-		CurrentOutputSelection = FirstItem;
+	if (OutputComboBox.IsValid())
+	{
+		OutputComboBox->RefreshOptions();
+
+		if (CurrentOutputSelection.IsValid())
+			OutputComboBox->SetSelectedItem(CurrentOutputSelection);
+		else
+			OutputComboBox->ClearSelection();
+	}
 }
 
 TSharedRef<SWidget> FUTKViewportTab::CreateTabBody(const FWorkflowTabSpawnInfo& Info) const
@@ -143,32 +145,26 @@ TSharedRef<SWidget> FUTKViewportTab::CreateTabBody(const FWorkflowTabSpawnInfo& 
 						return SNew(STextBlock).Text(Text);
 					})
 					.OnSelectionChanged_Lambda([this, WeakEditor = TWeakPtr<FUTKEditorApp>(PinnedEditor)](TSharedPtr<FName> NewItem, ESelectInfo::Type SelectInfo){
-						// Refreshing the combo after a node selection is programmatic. The
-						// selection owner evaluates once after broadcasting that change.
-						if (SelectInfo == ESelectInfo::Direct)
+						if (bRefreshingOutputSelection || !NewItem.IsValid() || !OutputPinOptions.Contains(NewItem))
 							return;
 
 						TSharedPtr<FUTKEditorApp> Ed = WeakEditor.Pin();
+
 						if (!Ed.IsValid())
 							return;
 
-						UUTKNode* PreviewNode = Ed->GetFocusedNode();
-						if (!PreviewNode)
-							PreviewNode = Ed->GetSelectedNode();
+						const FUTKPreviewTarget ResolvedTarget = Ed->ResolvePreviewTarget();
 
-						if (!PreviewNode)
+						if (!ResolvedTarget.IsValid())
 							return;
 
-						if (!NewItem.IsValid())
-						{
-							Ed->SetPreviewOutputPinOverrideForNode(PreviewNode, NAME_None);
-							this->CurrentOutputSelection.Reset();
-						}
-						else
-						{
-							Ed->SetPreviewOutputPinOverrideForNode(PreviewNode, *NewItem);
-							this->CurrentOutputSelection = NewItem;
-						}
+						// Notification can rebuild the option objects synchronously.
+						const FName RequestedOutput = *NewItem;
+
+						if (RequestedOutput == ResolvedTarget.OutputPinName)
+							return;
+
+						Ed->SetPreviewOutputPinOverrideForNode(ResolvedTarget.Node, RequestedOutput);
 
 						Ed->EvaluateCurrentSelectionForPreview();
 					})
