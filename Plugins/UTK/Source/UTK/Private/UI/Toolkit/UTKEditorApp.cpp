@@ -866,15 +866,29 @@ void FUTKEditorApp::OnGraphSelectionChanged(const TSet<UObject*>& NewSelection)
 		}
 	}
 
-	UUTKNode* OldNode = SelectedNode.Get();
+	const FUTKPreviewTarget PreviousTarget = ResolvePreviewTarget();
+	UUTKNode* const OldNode = SelectedNode.Get();
 	SelectedNode = NewSelectedNode;
 
-	if (OldNode != NewSelectedNode)
-	{
-		SelectedNodeChanged.Broadcast(NewSelectedNode);
-		PreviewTargetChanged.Broadcast();
-		EvaluateCurrentSelectionForPreview();
-	}
+	if (OldNode == NewSelectedNode)
+		return;
+
+	SelectedNodeChanged.Broadcast(NewSelectedNode);
+
+	const FUTKPreviewTarget NewTarget = ResolvePreviewTarget();
+
+	const bool bSameLockedTarget =
+		NewTarget.IsValid()
+		&& NewTarget.Node == FocusedNode.Get()
+		&& NewTarget.Node == PreviousTarget.Node
+		&& NewTarget.OutputPinName == PreviousTarget.OutputPinName
+		&& NewTarget.LayerName == PreviousTarget.LayerName;
+
+	if (bSameLockedTarget)
+		return;
+
+	PreviewTargetChanged.Broadcast();
+	EvaluateCurrentSelectionForPreview();
 }
 
 int32 FUTKEditorApp::GetPreviewResolution() const

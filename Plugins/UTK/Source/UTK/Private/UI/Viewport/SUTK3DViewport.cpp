@@ -15,7 +15,13 @@ void SUTK3DViewport::Construct(const FArguments& InArgs)
 	SEditorViewport::Construct(SEditorViewport::FArguments());
 
 	BindEditorPreviewDelegate();
-	RefreshFlatPreviewFromEditorSettings();
+
+	const TSharedPtr<FUTKEditorApp> PinnedEditor = EditorApp.Pin();
+
+	if (PinnedEditor.IsValid() && PinnedEditor->ResolvePreviewTarget().IsValid())
+		PinnedEditor->EvaluateCurrentSelectionForPreview();
+	else
+		RefreshFlatPreviewFromEditorSettings();
 }
 
 SUTK3DViewport::~SUTK3DViewport()
