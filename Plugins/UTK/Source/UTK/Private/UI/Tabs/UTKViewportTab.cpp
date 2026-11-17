@@ -30,27 +30,6 @@ FUTKViewportTab::~FUTKViewportTab()
 	OutputPinOptions.Reset();
 }
 
-const FSlateBrush* FUTKViewportTab::GetPreviewBrush() const
-{
-	TSharedPtr<FUTKEditorApp> PinnedEditor = Editor.Pin();
-
-	UTexture2D* Texture = PinnedEditor.IsValid() ? PinnedEditor->GetPreviewTexture() : nullptr;
-
-	if (Texture)
-	{
-		if (PreviewBrush.GetResourceObject() != Texture)
-		{
-			PreviewBrush = FSlateBrush();
-			PreviewBrush.SetResourceObject(Texture);
-			PreviewBrush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
-		}
-
-		return &PreviewBrush;
-	}
-
-	return nullptr;
-}
-
 FText FUTKViewportTab::GetCurrentOutputSelectionText() const
 {
 	if (CurrentOutputSelection.IsValid())

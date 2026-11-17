@@ -434,112 +434,13 @@ TSharedPtr<FUTKTerrain> FUTKEditorApp::EvaluatePreview(int32 ResolutionX, int32 
 	return EvaluateNodeOutput(ResolvedTarget.Node, ResolvedTarget.OutputPinName, Context);
 }
 
-void FUTKEditorApp::UpdatePreviewTexture(const TSharedPtr<FUTKTerrain>& Terrain, FName LayerName)
-{
-	if (!Terrain.IsValid() || !Terrain->IsValid())
-	{
-		PreviewTexture.Reset();
-		return;
-	}
-
-	const FUTKLayer* Layer = Terrain->FindLayer(LayerName);
-
-	if (!Layer)
-	{
-		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] 2D preview could not find requested layer '%s'."), *LayerName.ToString());
-
-		PreviewTexture.Reset();
-		return;
-	}
-
-	const FUTKBuffer2D& Buffer = *Layer->Data;
-
-	if (!Buffer.IsValid())
-	{
-		UE_LOG(LogUTKEditor, Error, TEXT("[UTK] 2D preview layer '%s' has no valid CPU buffer."), *LayerName.ToString());
-
-		PreviewTexture.Reset();
-		return;
-	}
-
-	const int32 Width = Buffer.Width;
-	const int32 Height = Buffer.Height;
-
-	if (Width <= 0 || Height <= 0)
-	{
-		PreviewTexture.Reset();
-		return;
-	}
-
-	float MinValue = TNumericLimits<float>::Max();
-	float MaxValue = TNumericLimits<float>::Lowest();
-
-	for (int32 Y = 0; Y < Height; ++Y)
-	{
-		for (int32 X = 0; X < Width; ++X)
-		{
-			const float V = Buffer.Get(X, Y);
-
-			MinValue = FMath::Min(MinValue, V);
-			MaxValue = FMath::Max(MaxValue, V);
-		}
-	}
-
-	if (!FMath::IsFinite(MinValue) || !FMath::IsFinite(MaxValue) || MinValue >= MaxValue)
-	{
-		MinValue = 0.0f;
-		MaxValue = 1.0f;
-	}
-
-	const float RangeInv = 1.0f / (MaxValue - MinValue);
-
-	const bool bNeedsNewTexture =
-		!PreviewTexture.IsValid() ||
-		PreviewTexture->GetSizeX() != Width ||
-		PreviewTexture->GetSizeY() != Height;
-
-	if (bNeedsNewTexture)
-	{
-		PreviewTexture.Reset(UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8));
-
-		if (!PreviewTexture.IsValid())
-			return;
-
-		PreviewTexture->MipGenSettings = TMGS_NoMipmaps;
-		PreviewTexture->SRGB = false;
-	}
-
-	FTexture2DMipMap& Mip = PreviewTexture->GetPlatformData()->Mips[0];
-
-	void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
-	FColor* Dest = static_cast<FColor*>(Data);
-
-	for (int32 Y = 0; Y < Height; ++Y)
-	{
-		for (int32 X = 0; X < Width; ++X)
-		{
-			const float V = Buffer.Get(X, Y);
-			const float Normalized = FMath::Clamp((V - MinValue) * RangeInv, 0.0f, 1.0f);
-			const uint8 Gray = static_cast<uint8>(Normalized * 255.0f + 0.5f);
-
-			Dest[Y * Width + X] = FColor(Gray, Gray, Gray, 255);
-		}
-	}
-
-	Mip.BulkData.Unlock();
-	PreviewTexture->UpdateResource();
-}
-
 void FUTKEditorApp::EvaluateCurrentSelectionForPreview()
 {
 	const FUTKPreviewTerrainMapping Mapping = MakePreviewTerrainMapping();
 
 	auto BroadcastFlatPreview = [this, &Mapping](){
-		PreviewTexture.Reset();
 		PreviewTerrainCleared.Broadcast(Mapping);
 	};
-
-	UUTKNode* PreviewNode = nullptr;
 
 	const FUTKPreviewTarget ResolvedTarget = ResolvePreviewTarget();
 
@@ -552,31 +453,25 @@ void FUTKEditorApp::EvaluateCurrentSelectionForPreview()
 	const int32 PreviewRes = GetPreviewResolution();
 	const int32 PreviewSeed = GetPreviewSeed();
 
-	FName PreviewLayerName(NAME_None);
+	FName PreviewLayerName = NAME_None;
 
 	TSharedPtr<FUTKTerrain> Terrain =
 		EvaluatePreview(PreviewRes, PreviewRes, PreviewSeed, PreviewLayerName);
 
-	if (!Terrain.IsValid() || !Terrain->IsValid())
-	{
-		BroadcastFlatPreview();
-		return;
-	}
-
-	if (PreviewLayerName.IsNone())
+	if (!Terrain.IsValid() || !Terrain->IsValid() || PreviewLayerName.IsNone())
 	{
 		BroadcastFlatPreview();
 		return;
 	}
 
 	const FUTKLayer* PreviewLayer = Terrain->FindLayer(PreviewLayerName);
+
 	if (!PreviewLayer || !PreviewLayer->Data->IsValid())
 	{
 		BroadcastFlatPreview();
 		return;
 	}
 
-	UpdatePreviewTexture(Terrain, PreviewLayerName);
 	PreviewTerrainChanged.Broadcast(Terrain, PreviewLayerName, Mapping);
 }
 
@@ -823,7 +718,6 @@ void FUTKEditorApp::OnClose()
 
 	// Release widget/UObject references that might prevent proper destruction.
 	GraphUI.Reset();
-	PreviewTexture.Reset();
 
 	FWorkflowCentricApplication::OnClose();
 }

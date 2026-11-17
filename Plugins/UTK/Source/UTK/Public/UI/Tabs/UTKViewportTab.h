@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include "UI/Tabs/UTKTabFactory.h"
-#include "Styling/SlateBrush.h"
 #include "Widgets/Input/SComboBox.h"
 
 class FUTKViewportTab : public FUTKTabFactory
@@ -17,10 +16,8 @@ private:
 
 	FDelegateHandle PreviewTargetChangedHandle;
 
-	mutable FSlateBrush PreviewBrush;
 	mutable bool bRefreshingOutputSelection = false;
 
-	const FSlateBrush* GetPreviewBrush() const;
 	void RefreshOutputPinOptions() const;
 	FText GetCurrentOutputSelectionText() const;
 
