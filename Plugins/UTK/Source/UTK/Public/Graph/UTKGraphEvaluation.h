@@ -5,6 +5,7 @@
 #include "Nodes/UTKNode.h"
 
 class UUTKNode;
+struct FUTKGpuNodeOutputRequest;
 
 /**
  * Resolved description of a single input pin on a node.
@@ -65,3 +66,19 @@ TSharedPtr<FUTKTerrain> UTK_API EvaluateNodeOutput(
 	UUTKNode* Node,
 	FName OutputPinName,
 	FUTKNodeExecutionContext& Context);
+
+
+/**
+ * Compiles and queues GPU execution for one selected node output.
+ * 
+ * Returns true when the request has been accepted for asynchronous execution.
+ * OutRequest owns the selected surface and its execution result.
+ * 
+ * Synchronous failure clears OutRequest and provides OutError.
+ */
+bool UTK_API RequestNodeOutputGpu(
+	UUTKNode* Node,
+	FName OutputPinName,
+	const FUTKNodeExecutionContext& Context,
+	FUTKGpuNodeOutputRequest& OutRequest,
+	FString& OutError);

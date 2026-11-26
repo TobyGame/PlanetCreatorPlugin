@@ -8,6 +8,7 @@
 #include "Graph/Compute/UTKComputePlanCompiler.h"
 #include "Graph/Compute/UTKGpuComputeExecutor.h"
 #include "Graph/Compute/UTKGpuFieldSurface.h"
+#include "Graph/Compute/UTKGpuNodeOutputRequest.h"
 #include "Modifiers/UTKProcessMask.h"
 
 
@@ -372,4 +373,79 @@ TSharedPtr<FUTKTerrain> EvaluateNodeOutput(UUTKNode* Node, FName OutputPinName, 
 	Node->AccessDiagnostics().SetMessage(TEXT("OK"), false);
 
 	return ResultTerrain;
+}
+
+bool RequestNodeOutputGpu(UUTKNode* Node, FName OutputPinName, const FUTKNodeExecutionContext& Context, FUTKGpuNodeOutputRequest& OutRequest, FString& OutError)
+{
+	check(IsInGameThread());
+	
+	OutRequest = FUTKGpuNodeOutputRequest{};
+	OutError.Reset();
+	
+	if (!IsValid(Node) || !Node->NodeGuid.IsValid())
+	{
+		OutError = TEXT("A valid UTK node is required for a GPU output request.");
+		return false;
+	}
+	
+	const FUTKNodePinDefinition* OutputPin = Node->FindPinDefinition(OutputPinName, EGPD_Output);
+	
+	if (!OutputPin || OutputPin->DefaultLayerName.IsNone())
+	{
+		OutError = FString::Printf(TEXT("Output '%s' has no valid field-routing metadata."), *OutputPinName.ToString());
+		return false;
+	}
+	
+	// Copy graph identity before compiling and queuing the request.
+	FUTKGpuNodeOutputRequest Candidate;
+	Candidate.NodeGuid = Node->NodeGuid;
+	Candidate.OutputPinName = OutputPinName;
+	Candidate.LayerName = OutputPin->DefaultLayerName;
+	
+	const TSharedRef<FUTKComputePlan> Plan = MakeShared<FUTKComputePlan>();
+	
+	if (!FUTKComputePlanCompiler::Compile(Node, OutputPinName, Context, *Plan, OutError))
+		return false;
+	
+	const TArray<FUTKComputePlanRequestOutput>& RequestedOutputs =  Plan->GetRequestedOutputs();
+	
+	if (RequestedOutputs.Num() != 1)
+	{
+		OutError = TEXT("A GPU output request must compile exactly one requested output.");
+		return false;
+	}
+	
+	const FUTKComputePlanRequestOutput& RequestedOutput = RequestedOutputs[0];
+	
+	if (!RequestedOutput.IsValid() || RequestedOutput.NodeGuid != Candidate.NodeGuid || RequestedOutput.OutputPinName != Candidate.OutputPinName)
+	{
+		OutError = TEXT("The compiled output does not match the requested node and pin.");
+		return false;
+	}
+	
+	const FUTKFieldDescriptor* Descriptor = Plan->GetField(RequestedOutput.Field);
+	
+	if (!Descriptor || !Descriptor->IsValid() || Descriptor->Lifetime != EUTKFieldLifetime::Persistent)
+	{
+		OutError = TEXT("The requested output must reference a valid persistent field.");
+		return false;
+	}
+	
+	if (!FUTKGpuComputeExecutor::Execute(Plan, Candidate.Execution, OutError) || !Candidate.Execution.IsValid())
+	{
+		if (OutError.IsEmpty())
+			OutError = TEXT("GPU execution did not provide a request result.");
+		return false;
+	}
+	
+	Candidate.Surface = Candidate.Execution->FindPersistentField(RequestedOutput.Field);
+	
+	if (!Candidate.HasResources())
+	{
+		OutError = TEXT("The requested output has no valid persistent GPU surface.");
+		return false;
+	}
+	
+	OutRequest = MoveTemp(Candidate);
+	return true;
 }

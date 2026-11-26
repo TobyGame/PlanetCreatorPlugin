@@ -3,6 +3,22 @@
 #include "CoreMinimal.h"
 #include "Graph/Compute/UTKComputePlan.h"
 #include "Graph/Compute/UTKGpuFieldSurface.h"
+#include "HAL/CriticalSection.h"
+
+
+enum class EUTKGpuRenderStatus : uint8
+{
+	Queued,
+	RenderGraphExecuted,
+	RenderFailed,
+};
+
+struct FUTKGpuRenderOutcome
+{
+	EUTKGpuRenderStatus Status = EUTKGpuRenderStatus::Queued;
+	FString Error;
+};
+
 
 /**
  * Persistent surface produced by one compute-plan execution.
@@ -26,9 +42,23 @@ public:
 
 		return nullptr;
 	}
+	
+	/** Returns a snapshot of render-side progress, not GPU completion. */
+	FUTKGpuRenderOutcome GetRenderOutcome() const;
 
 private:
 	TMap<int32, TSharedPtr<FUTKGpuFieldSurface>> PersistentFields;
+	
+	friend class FUTKGpuComputeExecutor;
+	
+	struct FSharedRenderOutcome
+	{
+		FCriticalSection Mutex;
+		FUTKGpuRenderOutcome Value;
+	};
+	
+	// Render work holds this state separately from the result's surface map.
+	TSharedRef<FSharedRenderOutcome, ESPMode::ThreadSafe> SharedOutcome = MakeShared<FSharedRenderOutcome, ESPMode::ThreadSafe>();
 };
 
 class FUTKGpuComputeExecutor

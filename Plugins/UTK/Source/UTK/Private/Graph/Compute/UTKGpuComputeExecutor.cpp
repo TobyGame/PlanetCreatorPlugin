@@ -6,6 +6,7 @@
 #include "Graph/Compute/UTKGpuKernelRegistry.h"
 #include "RenderGraphBuilder.h"
 #include "RHICommandList.h"
+#include "Misc/ScopeLock.h"
 
 namespace
 {
@@ -80,6 +81,12 @@ namespace
 	}
 }
 
+FUTKGpuRenderOutcome FUTKGpuComputeResult::GetRenderOutcome() const
+{
+	FScopeLock Lock(&SharedOutcome->Mutex);
+	return SharedOutcome->Value;
+}
+
 bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TSharedPtr<FUTKGpuComputeResult>& OutResult, FString& OutError)
 {
 	check(IsInGameThread());
@@ -87,7 +94,7 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 	OutResult.Reset();
 	OutError.Reset();
 
-	if (!Plan->IsValid())
+	if (!Plan->IsValid(&OutError))
 		return false;
 
 	if (!ValidateProducerOrder(*Plan, OutError))
@@ -175,6 +182,7 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 	ENQUEUE_RENDER_COMMAND(UTKExecuteComputePlan)(
 		[
 			Plan,
+			SharedOutcome = Result->SharedOutcome,
 			PreparedOperations = MoveTemp(PreparedOperations),
 			PersistentSurfaces = MoveTemp(PersistentSurfaces),
 			PersistentResources = MoveTemp(PersistentResources)
@@ -184,6 +192,12 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 			 * UTextureRenderTarget2D objects remain alive until execution.
 			 */
 			(void)PersistentSurfaces;
+
+			auto PublishOutcome = [&SharedOutcome](EUTKGpuRenderStatus Status, FString Error){
+				FScopeLock Lock(&SharedOutcome->Mutex);
+				SharedOutcome->Value.Status = Status;
+				SharedOutcome->Value.Error = MoveTemp(Error);
+			};
 
 			FRDGBuilder GraphBuilder(RHICmdList);
 
@@ -258,47 +272,34 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 			{
 				UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Failed to create GPU compute-plan fields."));
 				GraphBuilder.Execute();
+				PublishOutcome(EUTKGpuRenderStatus::RenderFailed, TEXT("Failed to create GPU compute-plan fields."));
 				return;
 			}
 
+			FString EmissionError;
 			bool bEmissionFailed = false;
 
-			for (const FUTKPreparedGpuOperation& Prepared :
-			     PreparedOperations)
+			for (const FUTKPreparedGpuOperation& Prepared : PreparedOperations)
 			{
-				if (!RenderOperations.IsValidIndex(
-						Prepared.OperationIndex) ||
-					!Prepared.EmitFunction)
+				if (!RenderOperations.IsValidIndex(Prepared.OperationIndex) || !Prepared.EmitFunction)
 				{
-					UE_LOG(
-						LogUTKEditor,
-						Error,
-						TEXT(
-							"[UTK] Invalid prepared GPU operation at index %d."),
-						Prepared.OperationIndex);
-
+					UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Invalid prepared GPU operation at index %d."), Prepared.OperationIndex);
 					bEmissionFailed = true;
 					break;
 				}
 
-				const FUTKComputePlanOperation& Operation =
-					RenderOperations[Prepared.OperationIndex];
+				const FUTKComputePlanOperation& Operation = RenderOperations[Prepared.OperationIndex];
 
-				TArray<
-					FRDGTextureRef,
-					TInlineAllocator<8>> InputTextures;
+				TArray<FRDGTextureRef, TInlineAllocator<8>> InputTextures;
 
-				TArray<
-					FRDGTextureRef,
-					TInlineAllocator<8>> OutputTextures;
+				TArray<FRDGTextureRef, TInlineAllocator<8>> OutputTextures;
 
 				InputTextures.Reserve(Operation.Inputs.Num());
 				OutputTextures.Reserve(Operation.Outputs.Num());
 
 				bool bBindingFailed = false;
 
-				for (const FUTKLogicalFieldHandle Input :
-				     Operation.Inputs)
+				for (const FUTKLogicalFieldHandle Input : Operation.Inputs)
 				{
 					if (!Input.IsValid())
 					{
@@ -309,16 +310,9 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 						continue;
 					}
 
-					if (!FieldTextures.IsValidIndex(Input.Index) ||
-						!FieldTextures[Input.Index])
+					if (!FieldTextures.IsValidIndex(Input.Index) || !FieldTextures[Input.Index])
 					{
-						UE_LOG(
-							LogUTKEditor,
-							Error,
-							TEXT(
-								"[UTK] Operator %s could not bind input field %d."),
-							*Operation.OperatorId.ToString(),
-							Input.Index);
+						UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Operator %s could not bind input field %d."), *Operation.OperatorId.ToString(), Input.Index);
 
 						bBindingFailed = true;
 						break;
@@ -333,21 +327,11 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 					break;
 				}
 
-				for (const FUTKLogicalFieldHandle Output :
-				     Operation.Outputs)
+				for (const FUTKLogicalFieldHandle Output : Operation.Outputs)
 				{
-					if (!Output.IsValid() ||
-						!FieldTextures.IsValidIndex(Output.Index) ||
-						!FieldTextures[Output.Index])
+					if (!Output.IsValid() || !FieldTextures.IsValidIndex(Output.Index) || !FieldTextures[Output.Index])
 					{
-						UE_LOG(
-							LogUTKEditor,
-							Error,
-							TEXT(
-								"[UTK] Operator %s could not bind output field %d."),
-							*Operation.OperatorId.ToString(),
-							Output.Index);
-
+						UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Operator %s could not bind output field %d."), *Operation.OperatorId.ToString(), Output.Index);
 						bBindingFailed = true;
 						break;
 					}
@@ -371,30 +355,13 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 
 				FString EmitError;
 
-				UE_LOG(
-					LogUTKEditor,
-					Verbose,
-					TEXT(
-						"[UTK] Emitting GPU operation %d: "
-						"Operator=%s Kernel=%s"),
-					Prepared.OperationIndex,
-					*Operation.OperatorId.ToString(),
-					*Operation.GpuKernelId.ToString());
+				UE_LOG(LogUTKEditor, Verbose, TEXT("[UTK] Emitting GPU operation %d: Operator=%s Kernel=%s"), Prepared.OperationIndex, *Operation.OperatorId.ToString(), *Operation.GpuKernelId.ToString());
 
-				if (!Prepared.EmitFunction(
-					EmitContext,
-					EmitError))
+				if (!Prepared.EmitFunction(EmitContext, EmitError))
 				{
-					UE_LOG(
-						LogUTKEditor,
-						Error,
-						TEXT(
-							"[UTK] Failed to emit GPU operation %d (%s): %s"),
-						Prepared.OperationIndex,
-						*Operation.OperatorId.ToString(),
-						EmitError.IsEmpty()
-						? TEXT("Unknown emitter error.")
-						: *EmitError);
+					UE_LOG(LogUTKEditor, Error, TEXT("[UTK] Failed to emit GPU operation %d (%s): %s"), Prepared.OperationIndex, *Operation.OperatorId.ToString(), EmitError.IsEmpty() ? TEXT("Unknown emitter error.") : *EmitError);
+
+					EmissionError = FString::Printf(TEXT("Operation %d  (%s): %s"), Prepared.OperationIndex, *Operation.OperatorId.ToString(), EmitError.IsEmpty() ? TEXT("Unknown emitter error.") : *EmitError);
 
 					/*
 					 * Do not add any downstream passes. They could otherwise read fields
@@ -413,23 +380,19 @@ bool FUTKGpuComputeExecutor::Execute(const TSharedRef<FUTKComputePlan>& Plan, TS
 
 			if (bEmissionFailed)
 			{
-				UE_LOG(
-					LogUTKEditor,
-					Error,
-					TEXT(
-						"[UTK] GPU compute plan stopped because an operation "
-						"could not be emitted."));
-
+				UE_LOG(LogUTKEditor, Error, TEXT("[UTK] GPU compute plan stopped because an operation could not be emitted."));
+				
+				if (EmissionError.IsEmpty())
+					EmissionError = TEXT("A GPU operation could not be prepared or bound.");
+				
+				PublishOutcome(EUTKGpuRenderStatus::RenderFailed, MoveTemp(EmissionError));
 				return;
 			}
+			
+			PublishOutcome(EUTKGpuRenderStatus::RenderGraphExecuted, FString());
 		});
 
-	UE_LOG(LogUTKEditor,
-		Log,
-		TEXT("[UTK] Submitted GPU compute plan: %d operations, %d fields, %d persistent."),
-		Operations.Num(),
-		Fields.Num(),
-		Plan->GetPersistentFieldCount());
-
+	UE_LOG(LogUTKEditor, Log, TEXT("[UTK] Submitted GPU compute plan: %d operations, %d fields, %d persistent."), Operations.Num(), Fields.Num(), Plan->GetPersistentFieldCount());
+	
 	return true;
 }
